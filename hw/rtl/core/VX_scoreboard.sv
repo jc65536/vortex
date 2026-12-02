@@ -37,6 +37,11 @@ module VX_scoreboard import VX_gpu_pkg::*; #(
     localparam IN_DATAW  = $bits(ibuffer_t);
     localparam OUT_DATAW = $bits(scoreboard_t) - ISSUE_WIS_W;
     localparam OUT_BUF   = 3; // Use skid buffer (SIZE=2, OUT_REG=1)
+    localparam ISSUE_WINDOW_SIZE = `VX_CFG_ISSUE_WINDOW_SIZE;
+    localparam WINDOW_IDX_W = `LOG2UP(ISSUE_WINDOW_SIZE);
+
+    `STATIC_ASSERT ((ISSUE_WINDOW_SIZE >= 1 && ISSUE_WINDOW_SIZE <= 8),
+        ("invalid parameter: ISSUE_WINDOW_SIZE=%0d", ISSUE_WINDOW_SIZE))
 
     // Per-FU dispatch credits: spent at issue, reclaimed on FU accept, so a
     // credit covers ops still in operand collection (not yet at the queue).
@@ -64,6 +69,9 @@ module VX_scoreboard import VX_gpu_pkg::*; #(
 
     VX_ibuffer_if staging_if [PER_ISSUE_WARPS]();
     wire [PER_ISSUE_WARPS-1:0] operands_ready;
+    // window slot of each warp's issue candidate; nonzero issues out of order
+    wire [PER_ISSUE_WARPS-1:0][WINDOW_IDX_W-1:0] issue_idx;
+    `UNUSED_VAR (issue_idx)
 
 `ifdef PERF_ENABLE
     wire [PER_ISSUE_WARPS-1:0] stg_valid_in;
@@ -80,190 +88,298 @@ module VX_scoreboard import VX_gpu_pkg::*; #(
             perf_stalls <= perf_stalls + PERF_CTR_BITS'(perf_stall_per_cycle);
         end
     end
+
+    if (ISSUE_WINDOW_SIZE > 1) begin : g_perf_issue_ooo
+        wire [PER_ISSUE_WARPS-1:0] stg_ooo_fire;
+        for (genvar w = 0; w < PER_ISSUE_WARPS; ++w) begin : g_stg_ooo_fire
+            assign stg_ooo_fire[w] = staging_if[w].valid && staging_if[w].ready && (issue_idx[w] != '0);
+        end
+
+        reg [PERF_CTR_BITS-1:0] perf_issue_ooo;
+        always @(posedge clk) begin
+            if (reset) begin
+                perf_issue_ooo <= '0;
+            end else begin
+                perf_issue_ooo <= perf_issue_ooo + PERF_CTR_BITS'(| stg_ooo_fire);
+            end
+        end
+
+    `ifdef SIMULATION
+        // No CSR exposes this counter; report it whenever a warp issues TMC,
+        // so a warp's final TMC prints the slice total.
+        wire [PER_ISSUE_WARPS-1:0] stg_tmc_fire;
+        for (genvar w = 0; w < PER_ISSUE_WARPS; ++w) begin : g_stg_tmc_fire
+            assign stg_tmc_fire[w] = staging_if[w].valid && staging_if[w].ready
+                                  && (staging_if[w].data.ex_type == EX_BITS'(EX_SFU))
+                                  && (staging_if[w].data.op_type == INST_OP_BITS'(INST_SFU_TMC));
+        end
+        always @(posedge clk) begin
+            if (~reset && (| stg_tmc_fire)) begin
+                $display("%t: %s perf: issue_ooo=%0d", $time, INSTANCE_ID, perf_issue_ooo);
+            end
+        end
+    `endif
+    end
 `endif
 
-    for (genvar w = 0; w < PER_ISSUE_WARPS; ++w) begin : g_stanging_bufs
-        VX_pipe_buffer #(
-            .DATAW (IN_DATAW)
-        ) stanging_buf (
-            .clk      (clk),
-            .reset    (reset),
-            .valid_in (ibuffer_if[w].valid),
-            .data_in  (ibuffer_if[w].data),
-            .ready_in (ibuffer_if[w].ready),
-            .valid_out(staging_if[w].valid),
-            .data_out (staging_if[w].data),
-            .ready_out(staging_if[w].ready)
-        );
-    end
+    if (ISSUE_WINDOW_SIZE == 1) begin : g_staging
 
-    for (genvar w = 0; w < PER_ISSUE_WARPS; ++w) begin : g_scoreboard
-        reg [NUM_REGS-1:0] inuse_regs, inuse_regs_n;
-        reg [NUM_XREGS-1:0] inuse_xregs, inuse_xregs_n;
-
-        wire ibuffer_fire = ibuffer_if[w].valid && ibuffer_if[w].ready;
-        wire staging_fire = staging_if[w].valid && staging_if[w].ready;
-
-        wire writeback_fire = writeback_if.valid && writeback_if.data.eop_wis[w];
-
-        wire [NUM_OPDS-1:0] [NUM_REGS_BITS-1:0] ibf_opds, stg_opds;
-        assign ibf_opds = {ibuffer_if[w].data.rs3, ibuffer_if[w].data.rs2, ibuffer_if[w].data.rs1, ibuffer_if[w].data.rd};
-        assign stg_opds = {staging_if[w].data.rs3, staging_if[w].data.rs2, staging_if[w].data.rs1, staging_if[w].data.rd};
-
-        wire [NUM_OPDS-1:0] ibf_used_rs = {ibuffer_if[w].data.used_rs, ibuffer_if[w].data.wb};
-        wire [NUM_OPDS-1:0] stg_used_rs = {staging_if[w].data.used_rs, staging_if[w].data.wb};
-
-        // Special-register dependency masks
-        wire [NUM_XREGS-1:0] ibf_xregs_mask = ibuffer_if[w].data.rd_xregs | ibuffer_if[w].data.wr_xregs;
-        wire [NUM_XREGS-1:0] stg_xregs_mask = staging_if[w].data.rd_xregs | staging_if[w].data.wr_xregs;
-
-        wire [NUM_OPDS-1:0][REG_TYPES-1:0][RV_REGS-1:0] ibf_opd_mask, stg_opd_mask;
-
-        for (genvar i = 0; i < NUM_OPDS; ++i) begin : g_opd_masks
-            for (genvar j = 0; j < REG_TYPES; ++j) begin : g_j
-                assign ibf_opd_mask[i][j] = (1 << get_reg_idx(ibf_opds[i])) & {RV_REGS{ibf_used_rs[i] && get_reg_type(ibf_opds[i]) == j}};
-                assign stg_opd_mask[i][j] = (1 << get_reg_idx(stg_opds[i])) & {RV_REGS{stg_used_rs[i] && get_reg_type(stg_opds[i]) == j}};
-            end
+        for (genvar w = 0; w < PER_ISSUE_WARPS; ++w) begin : g_stanging_bufs
+            VX_pipe_buffer #(
+                .DATAW (IN_DATAW)
+            ) stanging_buf (
+                .clk      (clk),
+                .reset    (reset),
+                .valid_in (ibuffer_if[w].valid),
+                .data_in  (ibuffer_if[w].data),
+                .ready_in (ibuffer_if[w].ready),
+                .valid_out(staging_if[w].valid),
+                .data_out (staging_if[w].data),
+                .ready_out(staging_if[w].ready)
+            );
         end
 
-        // Writeback release feeds wb_inuse_regs, which the busy check reads; the
-        // staging reserve is added on top to form the next state, inuse_regs_n.
-        reg [NUM_REGS-1:0]  wb_inuse_regs;
-        reg [NUM_XREGS-1:0] wb_inuse_xregs;
-        always @(*) begin
-            wb_inuse_regs  = inuse_regs;
-            wb_inuse_xregs = inuse_xregs;
-            if (writeback_fire) begin
-                if (writeback_if.data.wb) begin
-                    wb_inuse_regs[writeback_if.data.rd] = 0; // release rd
+        for (genvar w = 0; w < PER_ISSUE_WARPS; ++w) begin : g_scoreboard
+            reg [NUM_REGS-1:0] inuse_regs, inuse_regs_n;
+            reg [NUM_XREGS-1:0] inuse_xregs, inuse_xregs_n;
+
+            wire ibuffer_fire = ibuffer_if[w].valid && ibuffer_if[w].ready;
+            wire staging_fire = staging_if[w].valid && staging_if[w].ready;
+
+            wire writeback_fire = writeback_if.valid && writeback_if.data.eop_wis[w];
+
+            wire [NUM_OPDS-1:0] [NUM_REGS_BITS-1:0] ibf_opds, stg_opds;
+            assign ibf_opds = {ibuffer_if[w].data.rs3, ibuffer_if[w].data.rs2, ibuffer_if[w].data.rs1, ibuffer_if[w].data.rd};
+            assign stg_opds = {staging_if[w].data.rs3, staging_if[w].data.rs2, staging_if[w].data.rs1, staging_if[w].data.rd};
+
+            wire [NUM_OPDS-1:0] ibf_used_rs = {ibuffer_if[w].data.used_rs, ibuffer_if[w].data.wb};
+            wire [NUM_OPDS-1:0] stg_used_rs = {staging_if[w].data.used_rs, staging_if[w].data.wb};
+
+            // Special-register dependency masks
+            wire [NUM_XREGS-1:0] ibf_xregs_mask = ibuffer_if[w].data.rd_xregs | ibuffer_if[w].data.wr_xregs;
+            wire [NUM_XREGS-1:0] stg_xregs_mask = staging_if[w].data.rd_xregs | staging_if[w].data.wr_xregs;
+
+            wire [NUM_OPDS-1:0][REG_TYPES-1:0][RV_REGS-1:0] ibf_opd_mask, stg_opd_mask;
+
+            for (genvar i = 0; i < NUM_OPDS; ++i) begin : g_opd_masks
+                for (genvar j = 0; j < REG_TYPES; ++j) begin : g_j
+                    assign ibf_opd_mask[i][j] = (1 << get_reg_idx(ibf_opds[i])) & {RV_REGS{ibf_used_rs[i] && get_reg_type(ibf_opds[i]) == j}};
+                    assign stg_opd_mask[i][j] = (1 << get_reg_idx(stg_opds[i])) & {RV_REGS{stg_used_rs[i] && get_reg_type(stg_opds[i]) == j}};
                 end
-                wb_inuse_xregs &= ~writeback_if.data.wr_xregs; // release special regs
             end
-        end
 
-        always @(*) begin
-            inuse_regs_n  = wb_inuse_regs;
-            inuse_xregs_n = wb_inuse_xregs;
-            if (staging_fire) begin
-                if (staging_if[w].data.wb) begin
-                    inuse_regs_n |= stg_opd_mask[0]; // reserve rd
+            // Writeback release feeds wb_inuse_regs, which the busy check reads; the
+            // staging reserve is added on top to form the next state, inuse_regs_n.
+            reg [NUM_REGS-1:0]  wb_inuse_regs;
+            reg [NUM_XREGS-1:0] wb_inuse_xregs;
+            always @(*) begin
+                wb_inuse_regs  = inuse_regs;
+                wb_inuse_xregs = inuse_xregs;
+                if (writeback_fire) begin
+                    if (writeback_if.data.wb) begin
+                        wb_inuse_regs[writeback_if.data.rd] = 0; // release rd
+                    end
+                    wb_inuse_xregs &= ~writeback_if.data.wr_xregs; // release special regs
                 end
-                inuse_xregs_n |= staging_if[w].data.wr_xregs; // reserve special regs
             end
-        end
 
-        // Readiness folds data hazards and FU-congestion into one flop; FU-lock
-        // is enforced downstream by masking the arbiter requests.
-        //
-        // Whether this warp issues this cycle is decided by the out_arb grant,
-        // which depends on every warp's operands_ready_r. Computing readiness
-        // after that decision puts the whole arbitration in front of a
-        // NUM_REGS-wide hazard reduction. Instead both outcomes are evaluated from state that
-        // does not depend on the grant, and staging_fire only selects:
-        //   hold: staging keeps its instr (or, if empty, takes the ibuffer's)
-        //   fire: staging hands off, its rd is reserved, the ibuffer instr moves in
-        // Either way the flop gets the value a post-grant evaluation would.
-        //
-        // Either outcome checks one of only two instrs, so each is reduced
-        // against the released in-use set once and the outcomes select bits.
-        wire [NUM_REGS-1:0] ibf_regs_mask = ibf_opd_mask[0] | ibf_opd_mask[1] | ibf_opd_mask[2] | ibf_opd_mask[3];
-        wire [NUM_REGS-1:0] stg_regs_mask = stg_opd_mask[0] | stg_opd_mask[1] | stg_opd_mask[2] | stg_opd_mask[3];
-        wire ibf_busy  = | (wb_inuse_regs & ibf_regs_mask);
-        wire stg_busy  = | (wb_inuse_regs & stg_regs_mask);
-        wire ibf_xbusy = | (wb_inuse_xregs & ibf_xregs_mask);
-        wire stg_xbusy = | (wb_inuse_xregs & stg_xregs_mask);
-
-        // On fire the staging instr also reserves its rd and wr_xregs. Its
-        // successor sees that reservation only through a register it names,
-        // and a lone staging instr always names its own rd.
-        wire [NUM_OPDS-1:0] ibf_reads_rd;
-        for (genvar i = 0; i < NUM_OPDS; ++i) begin : g_ibf_reads_rd
-            assign ibf_reads_rd[i] = ibf_used_rs[i] && (ibf_opds[i] == stg_opds[0]);
-        end
-        wire stg_rsv_rd = staging_if[w].data.wb;
-        wire ibf_rsv    = (stg_rsv_rd && (| ibf_reads_rd))
-                       || (| (staging_if[w].data.wr_xregs & ibf_xregs_mask));
-        wire stg_rsv    = stg_rsv_rd
-                       || (| (staging_if[w].data.wr_xregs & stg_xregs_mask));
-
-        wire hold_ibf = ibuffer_if[w].valid && ~staging_if[w].valid;
-        wire fire_ibf = ibuffer_if[w].valid;
-
-        wire hold_busy = hold_ibf ? (ibf_busy || ibf_xbusy)
-                                  : (stg_busy || stg_xbusy);
-        wire fire_busy = fire_ibf ? (ibf_busy || ibf_xbusy || ibf_rsv)
-                                  : (stg_busy || stg_xbusy || stg_rsv);
-
-        wire ibf_goingfull = fu_goingfull[ibuffer_if[w].data.ex_type];
-        wire stg_goingfull = fu_goingfull[staging_if[w].data.ex_type];
-
-        wire hold_ready = ~hold_busy && ~(hold_ibf ? ibf_goingfull : stg_goingfull);
-        wire fire_ready = ~fire_busy && ~(fire_ibf ? ibf_goingfull : stg_goingfull);
-
-        wire operands_ready_n = staging_fire ? fire_ready : hold_ready;
-        reg operands_ready_r;
-
-    `ifdef SIMULATION
-        // Per-operand busy view of the selected outcome, for the stall trace.
-        wire [NUM_REGS-1:0] regs_mask = ibuffer_fire ? ibf_regs_mask : stg_regs_mask;
-        wire [REG_TYPES-1:0][RV_REGS-1:0] in_use_mask = inuse_regs_n & regs_mask;
-        wire [NUM_OPDS-1:0] operands_busy;
-        for (genvar i = 0; i < NUM_OPDS; ++i) begin : g_operands_busy
-            wire [REG_TYPE_BITS-1:0] rtype = get_reg_type(stg_opds[i]);
-            assign operands_busy[i] = | (in_use_mask[rtype] & stg_opd_mask[i][rtype]);
-        end
-        wire xregs_busy = | (inuse_xregs_n & (ibuffer_fire ? ibf_xregs_mask : stg_xregs_mask));
-        `UNUSED_VAR (xregs_busy)
-    `else
-        `UNUSED_VAR (ibuffer_fire)
-    `endif
-
-        always @(posedge clk) begin
-            if (reset) begin
-                inuse_regs  <= '0;
-                inuse_xregs <= '0;
-            end else begin
-                inuse_regs  <= inuse_regs_n;
-                inuse_xregs <= inuse_xregs_n;
+            always @(*) begin
+                inuse_regs_n  = wb_inuse_regs;
+                inuse_xregs_n = wb_inuse_xregs;
+                if (staging_fire) begin
+                    if (staging_if[w].data.wb) begin
+                        inuse_regs_n |= stg_opd_mask[0]; // reserve rd
+                    end
+                    inuse_xregs_n |= staging_if[w].data.wr_xregs; // reserve special regs
+                end
             end
-            operands_ready_r <= operands_ready_n;
-        end
 
-        assign operands_ready[w] = operands_ready_r;
+            // Readiness folds data hazards and FU-congestion into one flop; FU-lock
+            // is enforced downstream by masking the arbiter requests.
+            //
+            // Whether this warp issues this cycle is decided by the out_arb grant,
+            // which depends on every warp's operands_ready_r. Computing readiness
+            // after that decision puts the whole arbitration in front of a
+            // NUM_REGS-wide hazard reduction. Instead both outcomes are evaluated from state that
+            // does not depend on the grant, and staging_fire only selects:
+            //   hold: staging keeps its instr (or, if empty, takes the ibuffer's)
+            //   fire: staging hands off, its rd is reserved, the ibuffer instr moves in
+            // Either way the flop gets the value a post-grant evaluation would.
+            //
+            // Either outcome checks one of only two instrs, so each is reduced
+            // against the released in-use set once and the outcomes select bits.
+            wire [NUM_REGS-1:0] ibf_regs_mask = ibf_opd_mask[0] | ibf_opd_mask[1] | ibf_opd_mask[2] | ibf_opd_mask[3];
+            wire [NUM_REGS-1:0] stg_regs_mask = stg_opd_mask[0] | stg_opd_mask[1] | stg_opd_mask[2] | stg_opd_mask[3];
+            wire ibf_busy  = | (wb_inuse_regs & ibf_regs_mask);
+            wire stg_busy  = | (wb_inuse_regs & stg_regs_mask);
+            wire ibf_xbusy = | (wb_inuse_xregs & ibf_xregs_mask);
+            wire stg_xbusy = | (wb_inuse_xregs & stg_xregs_mask);
 
-    `ifdef SIMULATION
-        reg [31:0] timeout_ctr;
+            // On fire the staging instr also reserves its rd and wr_xregs. Its
+            // successor sees that reservation only through a register it names,
+            // and a lone staging instr always names its own rd.
+            wire [NUM_OPDS-1:0] ibf_reads_rd;
+            for (genvar i = 0; i < NUM_OPDS; ++i) begin : g_ibf_reads_rd
+                assign ibf_reads_rd[i] = ibf_used_rs[i] && (ibf_opds[i] == stg_opds[0]);
+            end
+            wire stg_rsv_rd = staging_if[w].data.wb;
+            wire ibf_rsv    = (stg_rsv_rd && (| ibf_reads_rd))
+                           || (| (staging_if[w].data.wr_xregs & ibf_xregs_mask));
+            wire stg_rsv    = stg_rsv_rd
+                           || (| (staging_if[w].data.wr_xregs & stg_xregs_mask));
 
-        always @(posedge clk) begin
-            if (reset) begin
-                timeout_ctr <= '0;
-            end else begin
-                if (staging_if[w].valid && ~staging_if[w].ready) begin
-                `ifdef DBG_TRACE_PIPELINE
-                    `TRACE(4, ("%t: *** %s-stall: wid=%0d, PC=0x%0h, tmask=%b, cycles=%0d, opds_busy=%b, xregs_busy=%b (#%0d)\n",
-                        $time, INSTANCE_ID, w, to_fullPC(staging_if[w].data.PC), staging_if[w].data.tmask, timeout_ctr,
-                        operands_busy, xregs_busy, staging_if[w].data.uuid))
-                `endif
-                    timeout_ctr <= timeout_ctr + 1;
-                end else if (ibuffer_fire) begin
+            wire hold_ibf = ibuffer_if[w].valid && ~staging_if[w].valid;
+            wire fire_ibf = ibuffer_if[w].valid;
+
+            wire hold_busy = hold_ibf ? (ibf_busy || ibf_xbusy)
+                                      : (stg_busy || stg_xbusy);
+            wire fire_busy = fire_ibf ? (ibf_busy || ibf_xbusy || ibf_rsv)
+                                      : (stg_busy || stg_xbusy || stg_rsv);
+
+            wire ibf_goingfull = fu_goingfull[ibuffer_if[w].data.ex_type];
+            wire stg_goingfull = fu_goingfull[staging_if[w].data.ex_type];
+
+            wire hold_ready = ~hold_busy && ~(hold_ibf ? ibf_goingfull : stg_goingfull);
+            wire fire_ready = ~fire_busy && ~(fire_ibf ? ibf_goingfull : stg_goingfull);
+
+            wire operands_ready_n = staging_fire ? fire_ready : hold_ready;
+            reg operands_ready_r;
+
+        `ifdef SIMULATION
+            // Per-operand busy view of the selected outcome, for the stall trace.
+            wire [NUM_REGS-1:0] regs_mask = ibuffer_fire ? ibf_regs_mask : stg_regs_mask;
+            wire [REG_TYPES-1:0][RV_REGS-1:0] in_use_mask = inuse_regs_n & regs_mask;
+            wire [NUM_OPDS-1:0] operands_busy;
+            for (genvar i = 0; i < NUM_OPDS; ++i) begin : g_operands_busy
+                wire [REG_TYPE_BITS-1:0] rtype = get_reg_type(stg_opds[i]);
+                assign operands_busy[i] = | (in_use_mask[rtype] & stg_opd_mask[i][rtype]);
+            end
+            wire xregs_busy = | (inuse_xregs_n & (ibuffer_fire ? ibf_xregs_mask : stg_xregs_mask));
+            `UNUSED_VAR (xregs_busy)
+        `else
+            `UNUSED_VAR (ibuffer_fire)
+        `endif
+
+            always @(posedge clk) begin
+                if (reset) begin
+                    inuse_regs  <= '0;
+                    inuse_xregs <= '0;
+                end else begin
+                    inuse_regs  <= inuse_regs_n;
+                    inuse_xregs <= inuse_xregs_n;
+                end
+                operands_ready_r <= operands_ready_n;
+            end
+
+            assign operands_ready[w] = operands_ready_r;
+
+        `ifdef SIMULATION
+            reg [31:0] timeout_ctr;
+
+            always @(posedge clk) begin
+                if (reset) begin
                     timeout_ctr <= '0;
+                end else begin
+                    if (staging_if[w].valid && ~staging_if[w].ready) begin
+                    `ifdef DBG_TRACE_PIPELINE
+                        `TRACE(4, ("%t: *** %s-stall: wid=%0d, PC=0x%0h, tmask=%b, cycles=%0d, opds_busy=%b, xregs_busy=%b (#%0d)\n",
+                            $time, INSTANCE_ID, w, to_fullPC(staging_if[w].data.PC), staging_if[w].data.tmask, timeout_ctr,
+                            operands_busy, xregs_busy, staging_if[w].data.uuid))
+                    `endif
+                        timeout_ctr <= timeout_ctr + 1;
+                    end else if (ibuffer_fire) begin
+                        timeout_ctr <= '0;
+                    end
                 end
             end
+
+            `RUNTIME_ASSERT((timeout_ctr < STALL_TIMEOUT),
+                ("timeout: wid=%0d, PC=0x%0h, tmask=%b, cycles=%0d, inuse=%b (#%0d)",
+                    w, to_fullPC(staging_if[w].data.PC), staging_if[w].data.tmask, timeout_ctr,
+                    operands_busy, staging_if[w].data.uuid))
+
+            `RUNTIME_ASSERT(~(writeback_fire && writeback_if.data.wb) || inuse_regs[writeback_if.data.rd] != 0,
+                ("invalid writeback register: wid=%0d, PC=0x%0h, tmask=%b, rd=%0d (#%0d)",
+                    w, to_fullPC(writeback_if.data.PC), writeback_if.data.tmask, writeback_if.data.rd, writeback_if.data.uuid))
+
+            `RUNTIME_ASSERT(~writeback_fire || ((writeback_if.data.wr_xregs & ~inuse_xregs) == '0),
+                ("invalid writeback special register: wid=%0d, PC=0x%0h, tmask=%b, xregs=%b (#%0d)",
+                    w, to_fullPC(writeback_if.data.PC), writeback_if.data.tmask, writeback_if.data.wr_xregs, writeback_if.data.uuid))
+        `endif
+
         end
 
-        `RUNTIME_ASSERT((timeout_ctr < STALL_TIMEOUT),
-            ("timeout: wid=%0d, PC=0x%0h, tmask=%b, cycles=%0d, inuse=%b (#%0d)",
-                w, to_fullPC(staging_if[w].data.PC), staging_if[w].data.tmask, timeout_ctr,
-                operands_busy, staging_if[w].data.uuid))
+        assign issue_idx = '0;
 
-        `RUNTIME_ASSERT(~(writeback_fire && writeback_if.data.wb) || inuse_regs[writeback_if.data.rd] != 0,
-            ("invalid writeback register: wid=%0d, PC=0x%0h, tmask=%b, rd=%0d (#%0d)",
-                w, to_fullPC(writeback_if.data.PC), writeback_if.data.tmask, writeback_if.data.rd, writeback_if.data.uuid))
+    end else begin : g_window
 
-        `RUNTIME_ASSERT(~writeback_fire || ((writeback_if.data.wr_xregs & ~inuse_xregs) == '0),
-            ("invalid writeback special register: wid=%0d, PC=0x%0h, tmask=%b, xregs=%b (#%0d)",
-                w, to_fullPC(writeback_if.data.PC), writeback_if.data.tmask, writeback_if.data.wr_xregs, writeback_if.data.uuid))
-    `endif
+        for (genvar w = 0; w < PER_ISSUE_WARPS; ++w) begin : g_scoreboard
+            reg [NUM_REGS-1:0] inuse_regs, inuse_regs_n;
+            reg [NUM_XREGS-1:0] inuse_xregs, inuse_xregs_n;
+
+            wire staging_fire   = staging_if[w].valid && staging_if[w].ready;
+            wire writeback_fire = writeback_if.valid && writeback_if.data.eop_wis[w];
+
+            reg [NUM_REGS-1:0]  wb_inuse_regs;
+            reg [NUM_XREGS-1:0] wb_inuse_xregs;
+            always @(*) begin
+                wb_inuse_regs  = inuse_regs;
+                wb_inuse_xregs = inuse_xregs;
+                if (writeback_fire) begin
+                    if (writeback_if.data.wb) begin
+                        wb_inuse_regs[writeback_if.data.rd] = 0; // release rd
+                    end
+                    wb_inuse_xregs &= ~writeback_if.data.wr_xregs; // release special regs
+                end
+            end
+
+            always @(*) begin
+                inuse_regs_n  = wb_inuse_regs;
+                inuse_xregs_n = wb_inuse_xregs;
+                if (staging_fire) begin
+                    if (staging_if[w].data.wb) begin
+                        inuse_regs_n[staging_if[w].data.rd] = 1; // reserve rd
+                    end
+                    inuse_xregs_n |= staging_if[w].data.wr_xregs; // reserve special regs
+                end
+            end
+
+            always @(posedge clk) begin
+                if (reset) begin
+                    inuse_regs  <= '0;
+                    inuse_xregs <= '0;
+                end else begin
+                    inuse_regs  <= inuse_regs_n;
+                    inuse_xregs <= inuse_xregs_n;
+                end
+            end
+
+            VX_issue_window #(
+                .INSTANCE_ID (INSTANCE_ID),
+                .WIS         (w),
+                .SIZE        (ISSUE_WINDOW_SIZE)
+            ) issue_window (
+                .clk            (clk),
+                .reset          (reset),
+                .wb_inuse_regs  (wb_inuse_regs),
+                .wb_inuse_xregs (wb_inuse_xregs),
+                .fu_goingfull   (fu_goingfull),
+                .operands_ready (operands_ready[w]),
+                .issue_idx      (issue_idx[w]),
+                .ibuffer_if     (ibuffer_if[w]),
+                .staging_if     (staging_if[w])
+            );
+
+        `ifdef SIMULATION
+            `RUNTIME_ASSERT(~(writeback_fire && writeback_if.data.wb) || inuse_regs[writeback_if.data.rd] != 0,
+                ("invalid writeback register: wid=%0d, PC=0x%0h, tmask=%b, rd=%0d (#%0d)",
+                    w, to_fullPC(writeback_if.data.PC), writeback_if.data.tmask, writeback_if.data.rd, writeback_if.data.uuid))
+
+            `RUNTIME_ASSERT(~writeback_fire || ((writeback_if.data.wr_xregs & ~inuse_xregs) == '0),
+                ("invalid writeback special register: wid=%0d, PC=0x%0h, tmask=%b, xregs=%b (#%0d)",
+                    w, to_fullPC(writeback_if.data.PC), writeback_if.data.tmask, writeback_if.data.wr_xregs, writeback_if.data.uuid))
+        `endif
+        end
 
     end
 

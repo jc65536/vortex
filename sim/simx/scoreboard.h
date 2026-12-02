@@ -39,6 +39,10 @@ public:
 
   std::vector<reg_use_t> get_uses(instr_trace_t* trace) const;
 
+  // Ordering hazard of a younger unissued instruction against an older
+  // unissued one of the same warp: RAW, WAW, WAR, or an FCSR conflict.
+  static bool window_hazard(const instr_trace_t* older, const instr_trace_t* younger);
+
   void reserve(instr_trace_t* trace);
 
   // The destination is written to the register file the cycle after

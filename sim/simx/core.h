@@ -48,6 +48,7 @@ public:
     uint64_t fetch_stalls = 0;
     uint64_t ibuf_stalls = 0;
     uint64_t scrb_stalls = 0;
+    uint64_t issue_ooo = 0;   // issued from an issue-window slot other than the oldest
     uint64_t opds_stalls = 0;
     uint64_t alu_stalls = 0;
     uint64_t fpu_stalls = 0;

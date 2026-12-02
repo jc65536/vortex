@@ -16,6 +16,7 @@
 #include <vector>
 #include <list>
 #include <queue>
+#include <deque>
 #include <sstream>
 #include <unordered_map>
 #include <cstring>
@@ -54,6 +55,13 @@
 
 using namespace vortex;
 
+static_assert(VX_CFG_ISSUE_WINDOW_SIZE >= 1 && VX_CFG_ISSUE_WINDOW_SIZE <= 8,
+              "VX_CFG_ISSUE_WINDOW_SIZE must be in [1, 8]");
+
+// Per-warp buffering: the ibuffer plus the issue window. The window's oldest
+// slot is the RTL staging buffer, which SimX folds into the ibuffer capacity.
+static constexpr uint32_t kIbufCapacity = VX_CFG_IBUF_SIZE + VX_CFG_ISSUE_WINDOW_SIZE - 1;
+
 class Core::Impl {
 public:
   Impl(const SimContext& ctx, Core* simobject)
@@ -61,6 +69,7 @@ public:
     , sequencers_(VX_CFG_NUM_WARPS)
     , mpm_class_(0)
     , ibuffers_(VX_CFG_NUM_WARPS)
+    , windows_(VX_CFG_NUM_WARPS)
     , operands_(VX_CFG_ISSUE_WIDTH)
     , dispatchers_((uint32_t)FUType::Count)
     , func_units_((uint32_t)FUType::Count)
@@ -115,7 +124,7 @@ public:
     // create ibuffers
     for (uint32_t i = 0; i < ibuffers_.size(); ++i) {
       snprintf(sname, 100, "%s-ibuffer%d", name.c_str(), i);
-      ibuffers_.at(i) = TFifo<instr_trace_t*>::Create(sname, 1, VX_CFG_IBUF_SIZE);
+      ibuffers_.at(i) = TFifo<instr_trace_t*>::Create(sname, 1, kIbufCapacity);
     }
 
     // create the memory coalescer
@@ -327,6 +336,9 @@ public:
     std::fill(issue_lock_owner_.begin(), issue_lock_owner_.end(), kLockOpen);
     std::fill(last_issue_.begin(), last_issue_.end(), 0);
     std::fill(staged_since_.begin(), staged_since_.end(), 0);
+    for (auto& window : windows_) {
+      window.clear();
+    }
 
     pending_instrs_.clear();
     pending_ifetches_ = 0;
@@ -367,7 +379,7 @@ public:
     // eligible warps: ibuffer not yet saturated
     WarpMask warp_mask;
     for (uint32_t w = 0, nw = VX_CFG_NUM_WARPS; w < nw; ++w) {
-      if (ibuf_inflight_.at(w) < VX_CFG_IBUF_SIZE) {
+      if (ibuf_inflight_.at(w) < kIbufCapacity) {
         warp_mask.set(w);
       }
     }
@@ -494,7 +506,7 @@ public:
 
     // check ibuffer capacity
     auto& ibuffer = ibuffers_.at(trace->wid);
-    if (ibuffer->full()) {
+    if (windows_.at(trace->wid).size() + ibuffer->size() >= kIbufCapacity) {
       if (!trace->log_once(true)) {
         DT(4, simobject_->name() << " ibuffer-stall: " << *trace);
       }
@@ -580,14 +592,20 @@ public:
     for (uint32_t iw = 0; iw < VX_CFG_ISSUE_WIDTH; ++iw) {
       bool any_scrb_blocked = false;
       BitVector<> ready_set(PER_ISSUE_WARPS);
+      std::vector<uint32_t> ready_slot(PER_ISSUE_WARPS, 0);
       for (uint32_t w = 0; w < PER_ISSUE_WARPS; ++w) {
         uint32_t wid = w * VX_CFG_ISSUE_WIDTH + iw;
         auto& ibuffer = ibuffers_.at(wid);
-        if (ibuffer->empty())
+        auto& window = windows_.at(wid);
+        while (!ibuffer->empty()) {
+          window.push_back(ibuffer->peek());
+          ibuffer->pop();
+        }
+        if (window.empty())
           continue;
 
         // check scoreboard against sequencer micro-op (handles uop WAW/RAW)
-        auto trace = ibuffer->peek();
+        auto trace = window.front();
         auto seq = sequencers_.at(wid);
         auto uop_trace = seq->get(trace);  // returns cached uop or generates next
 
@@ -601,6 +619,12 @@ public:
           seq_starting = (SimPlatform::instance().cycles() < ready);
         }
 
+        // While a warp holds the issue lock, no other warp of the slot issues,
+        // whatever its unit.
+        auto lock_owner = issue_lock_owner_.at(iw);
+        bool lock_blocked = (lock_owner != kLockOpen && lock_owner != w);
+
+        bool head_scrb_blocked = false;
         if (scoreboard_->in_use(uop_trace)) {
           auto uses = scoreboard_->get_uses(uop_trace);
           if (!uop_trace->log_once(true)) {
@@ -613,38 +637,48 @@ public:
             }
             DTN(4, "}, " << *uop_trace << std::endl);
           }
-          // Count once per cycle per issue slice regardless of how many
-          // warps are blocked.
-          any_scrb_blocked = true;
+          head_scrb_blocked = true;
         } else {
           uop_trace->log_once(false);
           if (seq_starting) {
             continue;
           }
-          // While a warp holds the issue lock, no other warp of the slot issues,
-          // whatever its unit.
-          auto lock_owner = issue_lock_owner_.at(iw);
-          if (lock_owner != kLockOpen && lock_owner != w) {
+          if (lock_blocked) {
             continue;
           }
           auto fu = (int)uop_trace->fu_type;
           // FU dispatch queue near full: the warp does not request. Credits also
           // count ops still in operand collection. The flag reaches issue through
           // two registers, so a warp sees the count as of two cycles back.
-          if (fu_full_seen_.at(iw).test(fu)) {
-            continue;
-          }
+          if (!fu_full_seen_.at(iw).test(fu)
         #ifdef VX_CFG_EXT_RTU_ENABLE
           // A TRACE macro must hold a ray-pool slot before its head uop enters
           // the SFU, or it stalls at the head of that unit's queue and starves
           // the WAIT that would release one. Claiming it here, rather than
           // testing for a free one, also keeps another core from taking the
           // last slot between issue and execute.
-          if (!this->rtu_trace_reserve(uop_trace)) {
-            continue; // ray pool full
-          }
+           && this->rtu_trace_reserve(uop_trace)
         #endif
-          ready_set.set(w); // mark instruction as ready
+          ) {
+            ready_set.set(w); // mark instruction as ready
+            continue;
+          }
+        }
+
+        // The head cannot issue: offer the oldest ready younger window entry.
+        if (VX_CFG_ISSUE_WINDOW_SIZE > 1 && !lock_blocked) {
+          int slot = this->window_pick(iw, window);
+          if (slot > 0) {
+            ready_set.set(w);
+            ready_slot.at(w) = slot;
+            continue;
+          }
+        }
+
+        // Count once per cycle per issue slice regardless of how many
+        // warps are blocked.
+        if (head_scrb_blocked) {
+          any_scrb_blocked = true;
         }
       }
 
@@ -652,12 +686,14 @@ public:
         // select one instruction from ready set
         auto w = ibuffer_arbs_.at(iw).grant(ready_set);
         uint32_t wid = w * VX_CFG_ISSUE_WIDTH + iw;
-        auto& ibuffer = ibuffers_.at(wid);
-        auto trace = ibuffer->peek();
+        auto& window = windows_.at(wid);
+        uint32_t slot = ready_slot.at(w);
+        auto trace = window.at(slot);
 
-        // Retrieve the (already-generated) micro-op from the sequencer
+        // Retrieve the (already-generated) micro-op from the sequencer; a
+        // younger window entry is never a macro-op, so it issues as is.
         auto seq = sequencers_.at(wid);
-        auto uop_trace = seq->get(trace);
+        auto uop_trace = (slot == 0) ? seq->get(trace) : trace;
 
         // to operand stage
         if (operands_.at(iw)->Input.try_send(uop_trace)) {
@@ -689,8 +725,10 @@ public:
             }
           }
           // Advance sequencer; pop ibuffer only when all micro-ops issued
-          if (seq->advance()) {
-            if (trace->instr_ptr->is_macro_op()) {
+          bool done = true;
+          if (slot == 0) {
+            done = seq->advance();
+            if (done && trace->instr_ptr->is_macro_op()) {
               // A macro that stalled fetch at decode releases its warp once
               // its last micro-op issues.
               if (trace->instr_ptr->is_wstall()) {
@@ -702,7 +740,11 @@ public:
               trace->~instr_trace_t();
               trace_pool_.deallocate(trace, 1);
             }
-            ibuffer->pop();
+          } else {
+            ++perf_stats_.issue_ooo;
+          }
+          if (done) {
+            window.erase(window.begin() + slot);
             // Release ibuffer backpressure slot (matches ++ in schedule()).
             // Saturating decrement: flush_warp_pipeline only drains the
             // ibuffer + resets ibuf_inflight to 0, but fetch_latch_ /
@@ -725,6 +767,43 @@ public:
         ++perf_stats_.scrb_stalls;
       }
     }
+  }
+
+  // Instructions that must issue from the window's oldest slot and that no
+  // younger entry may pass: SFU ops (CSR, warp control, barriers), fences,
+  // and micro-op sequences.
+  static bool is_serializing(const instr_trace_t* trace) {
+    if (trace->fu_type == FUType::SFU || trace->instr_ptr->is_macro_op())
+      return true;
+    auto lsu_type = std::get_if<LsuType>(&trace->op_type);
+    return lsu_type && *lsu_type == LsuType::FENCE;
+  }
+
+  // Oldest ready window entry behind a head that cannot issue, or -1.
+  int window_pick(uint32_t iw, const std::deque<instr_trace_t*>& window) const {
+    if (is_serializing(window.front()))
+      return -1;
+    uint32_t n = std::min<uint32_t>(VX_CFG_ISSUE_WINDOW_SIZE, window.size());
+    for (uint32_t j = 1; j < n; ++j) {
+      auto trace = window.at(j);
+      if (is_serializing(trace))
+        return -1;
+      if (scoreboard_->in_use(trace))
+        continue;
+      bool is_lsu = (trace->fu_type == FUType::LSU);
+      bool blocked = false;
+      for (uint32_t i = 0; i < j && !blocked; ++i) {
+        auto older = window.at(i);
+        blocked = Scoreboard::window_hazard(older, trace)
+               || (is_lsu && older->fu_type == FUType::LSU);
+      }
+      if (blocked)
+        continue;
+      if (fu_full_seen_.at(iw).test((int)trace->fu_type))
+        continue;
+      return j;
+    }
+    return -1;
   }
 
   void update_queue_full() {
@@ -917,8 +996,19 @@ public:
   // making progress (ibuf_inflight pegged at IBUF_SIZE).
   Word flush_warp_pipeline(uint32_t wid) {
     auto& ibuffer = ibuffers_.at(wid);
+    auto& window = windows_.at(wid);
     Word first_pc = 0;
     bool have_first = false;
+    for (auto trace : window) {
+      if (!have_first) {
+        first_pc = trace->PC;
+        have_first = true;
+      }
+      pending_instrs_.remove(trace);
+      trace->~instr_trace_t();
+      trace_pool_.deallocate(trace, 1);
+    }
+    window.clear();
     while (!ibuffer->empty()) {
       auto trace = ibuffer->peek();
       if (!have_first) {
@@ -1084,6 +1174,9 @@ private:
   Scheduler::Ptr scheduler_;
 
   std::vector<TFifo<instr_trace_t*>::Ptr> ibuffers_;
+  // [wid] arrived ibuffer entries, oldest first; the first
+  // VX_CFG_ISSUE_WINDOW_SIZE of them form the issue window.
+  std::vector<std::deque<instr_trace_t*>> windows_;
   Scoreboard::Ptr scoreboard_;
   std::vector<Operands::Ptr> operands_;
   std::vector<Dispatcher::Ptr> dispatchers_;
@@ -1162,6 +1255,10 @@ Core::Core(const SimContext& ctx,
 }
 
 Core::~Core() {
+#ifdef PERF_ENABLE
+  // The runtime's MPM report has no slot for this counter, so SimX prints it.
+  std::fprintf(stdout, "PERF: core%d: issue_ooo=%lu\n", core_id_, (unsigned long)impl_->perf_stats().issue_ooo);
+#endif
   delete impl_;
 }
 

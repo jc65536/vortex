@@ -79,6 +79,31 @@ bool Scoreboard::in_use(instr_trace_t* trace) const {
   return false;
 }
 
+static bool same_reg(const RegOpd& a, const RegOpd& b) {
+  return a.type != RegType::None && a.type == b.type && a.idx == b.idx;
+}
+
+bool Scoreboard::window_hazard(const instr_trace_t* older, const instr_trace_t* younger) {
+  if (older->wb) {
+    if (younger->wb && same_reg(younger->dst_reg, older->dst_reg))
+      return true;
+    for (auto& src : younger->src_regs) {
+      if (same_reg(src, older->dst_reg))
+        return true;
+    }
+  }
+  if (younger->wb) {
+    for (auto& src : older->src_regs) {
+      if (same_reg(src, younger->dst_reg))
+        return true;
+    }
+  }
+  auto& oi = *older->instr_ptr;
+  auto& yi = *younger->instr_ptr;
+  return (oi.fcsr_writes() & (yi.fcsr_reads() | yi.fcsr_writes()))
+      || (yi.fcsr_writes() & oi.fcsr_reads());
+}
+
 std::vector<Scoreboard::reg_use_t> Scoreboard::get_uses(instr_trace_t* trace) const {
   std::vector<reg_use_t> out;
   if (trace->wb) {

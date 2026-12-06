@@ -1,0 +1,14 @@
+{
+  "w1": {
+    "netlist_sha256": "e5cd8b440493b67093abd00092a0bae7e84bc81eff740b7d140aff070d314e34",
+    "cell_area_um2": 2633.68746,
+    "setup_slack_ns": 0.521435499,
+    "hold_slack_ns": 0.021448955
+  },
+  "w4": {
+    "netlist_sha256": "2129b9b82e11b07ab6fc5a8edc725468a7cfc127a530d838bd60ae7c117186c4",
+    "cell_area_um2": 4895.07462,
+    "setup_slack_ns": 0.60025686,
+    "hold_slack_ns": 0.021448955
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "variant": "original_fifo",
+  "target_mhz": 3000,
+  "cell_area_um2": 2633.68746,
+  "sequential_area_um2": 1041.3036,
+  "cell_count": 25423,
+  "ff_count": 3571,
+  "setup_slack_ns": -0.376897842,
+  "hold_slack_ns": 0.015969852,
+  "setup_hold_pass": false,
+  "electrical_violations": 0,
+  "all_reported_checks_pass": false,
+  "rtl_ir_sha256": "411df0748c3c1c2fe7eec50a3dc066ece45e5ac4455139a3aea2d8b5d891d41d",
+  "netlist_sha256": "e5cd8b440493b67093abd00092a0bae7e84bc81eff740b7d140aff070d314e34"
+}

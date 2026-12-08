@@ -19,19 +19,26 @@ interface VX_schedule_if import VX_gpu_pkg::*; ();
     schedule_t data;
     logic  ready;
     logic [`VX_CFG_NUM_WARPS-1:0] ibuf_pop;
+    // fetch-stage early unlock (VX_CFG_FETCH_EARLY_UNLOCK; tied 0 when off)
+    logic                 unlock_valid;
+    logic [NW_WIDTH-1:0]  unlock_wid;
 
     modport master (
         output valid,
         output data,
         input  ready,
-        input ibuf_pop
+        input ibuf_pop,
+        input  unlock_valid,
+        input  unlock_wid
     );
 
     modport slave (
         input  valid,
         input  data,
         output ready,
-        output ibuf_pop
+        output ibuf_pop,
+        output unlock_valid,
+        output unlock_wid
     );
 
 endinterface

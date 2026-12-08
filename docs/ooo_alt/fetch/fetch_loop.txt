@@ -1,0 +1,6 @@
+ooo_bench m0, 1 warp, W=1, FETCH_EARLY_UNLOCK=0: n=1491 loop mode=9 mean=10.74 | req->rsp mode=6 | rsp->next dispatch mode=2 mean=2.02
+  loop histogram (<=12): {9: 1353}  >12: 138
+ooo_bench m0, 1 warp, W=1, FETCH_EARLY_UNLOCK=1: n=1491 loop mode=8 mean=10.26 | req->rsp mode=6 | rsp->next dispatch mode=1 mean=1.02
+  loop histogram (<=12): {8: 1352, 11: 1}  >12: 138
+ooo_bench m0, 1 warp, W=1, FETCH_EARLY_UNLOCK=2: n=1491 loop mode=7 mean=9.77 | req->rsp mode=6 | rsp->next dispatch mode=0 mean=0.03
+  loop histogram (<=12): {7: 1352}  >12: 139

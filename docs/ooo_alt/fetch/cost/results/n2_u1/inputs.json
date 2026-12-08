@@ -1,0 +1,21 @@
+{
+ "warps": 2,
+ "unlock": 1,
+ "defines": [
+  "-DSYNTHESIS",
+  "-DASIC",
+  "-DYOSYS",
+  "-DNDEBUG",
+  "-DVX_CFG_XLEN=32",
+  "-DVX_CFG_NUM_CLUSTERS=1",
+  "-DVX_CFG_NUM_CORES=1",
+  "-DVX_CFG_NUM_WARPS=2",
+  "-DVX_CFG_NUM_THREADS=4",
+  "-DVX_CFG_ISSUE_WIDTH=1",
+  "-DVX_CFG_IBUF_SIZE=4",
+  "-DVX_CFG_DISPATCH_QUEUE_SIZE=4",
+  "-DVX_CFG_ISSUE_WINDOW_SIZE=1",
+  "-DVX_CFG_FETCH_EARLY_UNLOCK=1"
+ ],
+ "ir_sha256": "615c9ac9b288594508efc4a5e07202e8d2959c79b4bab2aef8b173a995bb94a3"
+}

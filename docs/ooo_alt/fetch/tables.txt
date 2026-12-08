@@ -1,0 +1,86 @@
+## bench (rtlsim): cycles, speedup vs base W=1 | vs base same W
+
+### stream (m0)
+| warps | base W=1 | base W=2 | base W=4 | u1 W=1 | u1 W=2 | u2 W=1 | u2 W=2 | u2 W=4 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 16635 | 1.163 | 1.163 | 1.045 / 1.045 | 1.297 / 1.116 | 1.095 / 1.095 | 1.466 / 1.261 | 1.466 / 1.261 |
+| 2 | 19642 | 1.367 | 1.367 | 1.031 / 1.031 | 1.523 / 1.114 | 1.056 / 1.056 | 1.718 / 1.257 | 1.718 / 1.257 |
+| 4 | 19158 | 1.293 | 1.297 | 0.996 / 0.996 | 1.400 / 1.083 | 1.031 / 1.031 | 1.463 / 1.132 | 1.308 / 1.009 |
+in-order control W=1 IBUF=8, 1 warp(s): base 14305 cycles, u2 13401 cycles; u2 W=2 vs u2 1i8 (OoO-only) = 1.181
+in-order control W=1 IBUF=8, 2 warp(s): base 14544 cycles, u2 13629 cycles; u2 W=2 vs u2 1i8 (OoO-only) = 1.192
+(base columns: base W=1 cycles, then base W=2/W=4 speedup over base W=1; uX cells: vs base W=1 / vs base same W)
+
+### sync (m2)
+| warps | base W=1 | base W=2 | base W=4 | u1 W=1 | u1 W=2 | u2 W=1 | u2 W=2 | u2 W=4 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 17279 | 1.157 | 1.157 | 1.044 / 1.044 | 1.285 / 1.111 | 1.092 / 1.092 | 1.447 / 1.251 | 1.447 / 1.251 |
+| 2 | 20518 | 1.365 | 1.365 | 1.031 / 1.031 | 1.514 / 1.110 | 1.097 / 1.097 | 1.704 / 1.248 | 1.704 / 1.248 |
+| 4 | 22446 | 1.135 | 1.136 | 1.018 / 1.018 | 1.148 / 1.011 | 1.024 / 1.024 | 1.151 / 1.014 | 1.154 / 1.016 |
+in-order control W=1 IBUF=8, 1 warp(s): base 14938 cycles, u2 13999 cycles; u2 W=2 vs u2 1i8 (OoO-only) = 1.172
+in-order control W=1 IBUF=8, 2 warp(s): base 15640 cycles, u2 15045 cycles; u2 W=2 vs u2 1i8 (OoO-only) = 1.249
+(base columns: base W=1 cycles, then base W=2/W=4 speedup over base W=1; uX cells: vs base W=1 / vs base same W)
+
+### chase (m1)
+| warps | base W=1 | base W=2 | base W=4 | u1 W=1 | u1 W=2 | u2 W=1 | u2 W=2 | u2 W=4 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 15767 | 1.078 | 1.173 | 1.039 / 1.039 | 1.115 / 1.034 | 1.082 / 1.082 | 1.154 / 1.070 | 1.286 / 1.096 |
+| 2 | 18774 | 1.063 | 1.369 | 1.026 / 1.026 | 1.085 / 1.021 | 1.044 / 1.044 | 1.096 / 1.031 | 1.214 / 0.886 |
+| 4 | 18255 | 1.001 | 1.040 | 1.003 / 1.003 | 1.025 / 1.024 | 1.019 / 1.019 | 1.029 / 1.028 | 1.112 / 1.069 |
+in-order control W=1 IBUF=8, 1 warp(s): base 13437 cycles, u2 12818 cycles; u2 W=2 vs u2 1i8 (OoO-only) = 0.938
+in-order control W=1 IBUF=8, 2 warp(s): base 13771 cycles, u2 12911 cycles; u2 W=2 vs u2 1i8 (OoO-only) = 0.754
+(base columns: base W=1 cycles, then base W=2/W=4 speedup over base W=1; uX cells: vs base W=1 / vs base same W)
+
+## apps (rtlsim, unlock=2): geomean speedup (7 apps, stencil3d excluded at 1 warp)
+| warps | base W=2 vs W=1 | u2 W=1 vs base W=1 | u2 W=2 vs base W=1 | u2 W=2 vs base W=2 | all pass |
+|---|---:|---:|---:|---:|---|
+| 1 | 1.015 | 1.119 | 1.147 | 1.131 | True (16 runs) |
+| 2 | 1.017 | 1.113 | 1.143 | 1.124 | True (16 runs) |
+| 4 | 1.018 | 1.068 | 1.103 | 1.083 | True (16 runs) |
+u1 W=1, 1 warp(s): geomean vs base W=1 = 1.059; all pass = True (8 runs)
+u1 W=1, 2 warp(s): geomean vs base W=1 = 1.055; all pass = True (8 runs)
+u1 W=1, 4 warp(s): geomean vs base W=1 = 1.038; all pass = True (8 runs)
+
+per-app (u2): speedup vs base same W
+| app | n1 W1 | n1 W2 | n2 W1 | n2 W2 | n4 W1 | n4 W2 |
+|---|---:|---:|---:|---:|---:|---:|
+| vecadd | 1.138 | 1.163 | 1.124 | 1.143 | 1.072 | 1.068 |
+| sgemm | 1.246 | 1.247 | 1.246 | 1.248 | 1.137 | 1.230 |
+| sgemv | 1.116 | 1.137 | 1.099 | 1.116 | 1.014 | 1.022 |
+| dotproduct | 1.090 | 1.105 | 1.084 | 1.101 | 1.074 | 1.089 |
+| conv3 | 1.177 | 1.202 | 1.171 | 1.198 | 1.128 | 1.139 |
+| stencil3d | n/a (launch limit) | n/a (launch limit) | 1.210 | 1.251 | 1.150 | 1.152 |
+| relu | 1.079 | 1.079 | 1.079 | 1.079 | 1.055 | 1.053 |
+| madmax | 1.001 | 1.001 | 1.001 | 1.000 | 1.000 | 1.000 |
+
+## verify
+async_barrier warps=4 W=1 u=0: PASS cycles=101302
+diverge_loop warps=4 W=1 u=0: PASS cycles=24837
+diverge warps=4 W=1 u=0: PASS cycles=740767
+ooo_hazard warps=1 W=1 u=0: PASS cycles=1525
+ooo_hazard warps=4 W=1 u=0: PASS cycles=2511
+vecadd warps=1 W=1 u=0: PASS cycles=4244
+wsync warps=4 W=1 u=0: PASS cycles=410316
+async_barrier warps=4 W=2 u=0: PASS cycles=98597
+diverge_loop warps=1 W=2 u=0: PASS cycles=96549
+diverge_loop warps=4 W=2 u=0: PASS cycles=24677
+diverge warps=1 W=2 u=0: PASS cycles=198982
+diverge warps=4 W=2 u=0: PASS cycles=710764
+ooo_hazard warps=1 W=2 u=0: PASS cycles=1510
+ooo_hazard warps=4 W=2 u=0: PASS cycles=2499
+wsync warps=4 W=2 u=0: PASS cycles=410316
+ooo_hazard warps=1 W=1 u=1: PASS cycles=1480
+ooo_hazard warps=1 W=2 u=1: PASS cycles=1466
+async_barrier warps=4 W=1 u=2: PASS cycles=93490
+diverge_loop warps=4 W=1 u=2: PASS cycles=23164
+diverge warps=4 W=1 u=2: PASS cycles=690199
+ooo_hazard warps=1 W=1 u=2: PASS cycles=1430
+ooo_hazard warps=4 W=1 u=2: PASS cycles=2461
+wsync warps=4 W=1 u=2: PASS cycles=372983
+async_barrier warps=4 W=2 u=2: PASS cycles=91565
+diverge_loop warps=1 W=2 u=2: PASS cycles=88534
+diverge_loop warps=4 W=2 u=2: PASS cycles=22857
+diverge warps=1 W=2 u=2: PASS cycles=179508
+diverge warps=4 W=2 u=2: PASS cycles=652411
+ooo_hazard warps=1 W=2 u=2: PASS cycles=1413
+ooo_hazard warps=4 W=2 u=2: PASS cycles=2452
+wsync warps=4 W=2 u=2: PASS cycles=372983

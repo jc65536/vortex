@@ -287,6 +287,28 @@ package VX_gpu_pkg;
     localparam INST_EXT3 =       7'b1011011; // 0x5B
     localparam INST_EXT4 =       7'b1111011; // 0x7B
 
+    // Fetch-stage predecode for VX_CFG_FETCH_EARLY_UNLOCK. True only for opcodes
+    // VX_decode never marks is_wstall (never control / warp-control), so the warp
+    // may be fetched again as soon as the I-cache returns the word. Anything not
+    // listed (branches, JAL/JALR, ECALL/EBREAK/MRET, all custom opcodes) keeps
+    // the baseline decode/execute unlock. Must stay a subset of ~is_wstall.
+`ifdef VX_CFG_EXT_C_ENABLE
+    localparam FETCH_EARLY_UNLOCK = 0;
+`else
+    localparam FETCH_EARLY_UNLOCK = `VX_CFG_FETCH_EARLY_UNLOCK;
+`endif
+
+    function automatic logic fetch_predecode_safe(input logic [31:0] instr);
+        case (instr[6:0])
+            INST_LUI, INST_AUIPC, INST_L, INST_S, INST_I, INST_R,
+            INST_I_W, INST_R_W, INST_FENCE, INST_AMO,
+            INST_FL, INST_FS, INST_FMADD, INST_FMSUB, INST_FNMSUB, INST_FNMADD,
+            INST_FCI: fetch_predecode_safe = 1'b1;
+            INST_SYS: fetch_predecode_safe = (instr[13:12] != 2'b00); // CSR ops only
+            default:  fetch_predecode_safe = 1'b0;
+        endcase
+    endfunction
+
     // Opcode extensions
     localparam INST_R_F7_MUL =   7'b0000001;
     localparam INST_R_F7_ZICOND= 7'b0000111;

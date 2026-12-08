@@ -1,0 +1,69 @@
+== n1_u0 (TT, 800 MHz SDC, period 1.25 ns)
+FROM ic_rsp_valid   slack 1.1250 ns  to f_valid
+FROM ic_rsp_data*   slack 1.1250 ns  to f_data[0]
+FROM ic_rsp_tag*    slack 1.1250 ns  to f_data[67]
+FROM f_ready        slack 1.1250 ns  to ic_rsp_ready
+== n1_u1 (TT, 800 MHz SDC, period 1.25 ns)
+FROM ic_rsp_valid   slack 1.0209 ns  to _16071_/D
+FROM ic_rsp_valid   slack 1.1250 ns  to f_valid
+FROM ic_rsp_data*   slack 0.8764 ns  to _16071_/D
+FROM ic_rsp_data*   slack 1.1250 ns  to f_data[0]
+FROM ic_rsp_tag*    slack 1.0338 ns  to _16071_/D
+FROM ic_rsp_tag*    slack 1.1250 ns  to f_data[67]
+FROM f_ready        slack 1.0198 ns  to _16071_/D
+FROM f_ready        slack 1.1250 ns  to ic_rsp_ready
+== n1_u2 (TT, 800 MHz SDC, period 1.25 ns)
+FROM ic_rsp_valid   slack 0.9357 ns  to _15376_/D
+FROM ic_rsp_valid   slack 1.1250 ns  to f_valid
+FROM ic_rsp_data*   slack 0.8141 ns  to _15376_/D
+FROM ic_rsp_data*   slack 1.1250 ns  to f_data[0]
+FROM ic_rsp_tag*    slack 0.9573 ns  to _15376_/D
+FROM ic_rsp_tag*    slack 1.1250 ns  to f_data[67]
+FROM f_ready        slack 0.9356 ns  to _15376_/D
+FROM f_ready        slack 1.1250 ns  to ic_rsp_ready
+== n2_u0 (TT, 800 MHz SDC, period 1.25 ns)
+FROM ic_rsp_valid   slack 1.1250 ns  to f_valid
+FROM ic_rsp_data*   slack 1.1250 ns  to f_data[0]
+FROM ic_rsp_tag*    slack 1.0108 ns  to f_data[32]
+FROM f_ready        slack 1.1250 ns  to ic_rsp_ready
+== n2_u1 (TT, 800 MHz SDC, period 1.25 ns)
+FROM ic_rsp_valid   slack 1.0128 ns  to _30152_/D
+FROM ic_rsp_valid   slack 1.1250 ns  to f_valid
+FROM ic_rsp_data*   slack 0.8683 ns  to _30152_/D
+FROM ic_rsp_data*   slack 1.1250 ns  to f_data[0]
+FROM ic_rsp_tag*    slack 0.9440 ns  to _30153_/D
+FROM ic_rsp_tag*    slack 0.9210 ns  to f_data[32]
+FROM f_ready        slack 1.0119 ns  to _30152_/D
+FROM f_ready        slack 1.1250 ns  to ic_rsp_ready
+== n2_u2 (TT, 800 MHz SDC, period 1.25 ns)
+FROM ic_rsp_valid   slack 0.8580 ns  to _30050_/D
+FROM ic_rsp_valid   slack 1.1250 ns  to f_valid
+FROM ic_rsp_data*   slack 0.7363 ns  to _30050_/D
+FROM ic_rsp_data*   slack 1.1250 ns  to f_data[0]
+FROM ic_rsp_tag*    slack 0.8611 ns  to _30050_/D
+FROM ic_rsp_tag*    slack 0.9643 ns  to f_data[32]
+FROM f_ready        slack 0.8579 ns  to _30050_/D
+FROM f_ready        slack 1.1250 ns  to ic_rsp_ready
+== n4_u0 (TT, 800 MHz SDC, period 1.25 ns)
+FROM ic_rsp_valid   slack 1.1250 ns  to f_valid
+FROM ic_rsp_data*   slack 1.1250 ns  to f_data[0]
+FROM ic_rsp_tag*    slack 0.9576 ns  to f_data[34]
+FROM f_ready        slack 1.1250 ns  to ic_rsp_ready
+== n4_u1 (TT, 800 MHz SDC, period 1.25 ns)
+FROM ic_rsp_valid   slack 0.9684 ns  to _65030_/D
+FROM ic_rsp_valid   slack 1.1250 ns  to f_valid
+FROM ic_rsp_data*   slack 0.8238 ns  to _65030_/D
+FROM ic_rsp_data*   slack 1.1250 ns  to f_data[0]
+FROM ic_rsp_tag*    slack 0.9484 ns  to _65030_/D
+FROM ic_rsp_tag*    slack 0.9389 ns  to f_data[62]
+FROM f_ready        slack 0.9676 ns  to _65030_/D
+FROM f_ready        slack 1.1250 ns  to ic_rsp_ready
+== n4_u2 (TT, 800 MHz SDC, period 1.25 ns)
+FROM ic_rsp_valid   slack 0.6399 ns  to _60988_/D
+FROM ic_rsp_valid   slack 1.1250 ns  to f_valid
+FROM ic_rsp_data*   slack 0.5180 ns  to _60988_/D
+FROM ic_rsp_data*   slack 1.1250 ns  to f_data[0]
+FROM ic_rsp_tag*    slack 0.6720 ns  to _60988_/D
+FROM ic_rsp_tag*    slack 0.9134 ns  to f_data[34]
+FROM f_ready        slack 0.6398 ns  to _60988_/D
+FROM f_ready        slack 1.1250 ns  to ic_rsp_ready

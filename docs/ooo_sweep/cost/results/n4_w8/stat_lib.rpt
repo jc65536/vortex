@@ -1,0 +1,103 @@
+
+27. Printing statistics.
+
+=== VX_fifo_scoreboard_cost_top ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+    80111        - wires
+    80531        - wire bits
+       20        - public wires
+      440        - public wire bits
+       12        - ports
+      428        - port bits
+    80211 7.72E+03 cells
+     4943  432.414   A2O1A1Ixp33_ASAP7_75t_R
+      488   64.035   A2O1A1O1Ixp25_ASAP7_75t_R
+      401   35.079   AND2x2_ASAP7_75t_R
+      262    22.92   AND3x1_ASAP7_75t_R
+        2    0.408   AND3x4_ASAP7_75t_R
+      165    16.84   AND4x1_ASAP7_75t_R
+       98   11.431   AND5x1_ASAP7_75t_R
+      718   62.811   AO21x1_ASAP7_75t_R
+        1    0.102   AO21x2_ASAP7_75t_R
+        4    0.583   AO221x1_ASAP7_75t_R
+       90    11.81   AO22x1_ASAP7_75t_R
+       24    2.799   AO32x1_ASAP7_75t_R
+       16    2.333   AO33x2_ASAP7_75t_R
+      103     9.01   AOI211xp5_ASAP7_75t_R
+        8    0.933   AOI21x1_ASAP7_75t_R
+     4632  337.673   AOI21xp33_ASAP7_75t_R
+      149   10.862   AOI21xp5_ASAP7_75t_R
+      128   13.064   AOI221xp5_ASAP7_75t_R
+        1    0.146   AOI22x1_ASAP7_75t_R
+      599   52.401   AOI22xp33_ASAP7_75t_R
+        2    0.175   AOI22xp5_ASAP7_75t_R
+       61    6.226   AOI311xp33_ASAP7_75t_R
+      740   64.735   AOI31xp33_ASAP7_75t_R
+       48    9.098   AOI31xp67_ASAP7_75t_R
+      144   16.796   AOI321xp33_ASAP7_75t_R
+       85    8.675   AOI32xp33_ASAP7_75t_R
+      792   92.379   AOI33xp33_ASAP7_75t_R
+        2    0.525   BUFx12f_ASAP7_75t_R
+      478   34.846   BUFx2_ASAP7_75t_R
+       37    3.237   BUFx3_ASAP7_75t_R
+        6      0.7   BUFx4f_ASAP7_75t_R
+        7    1.021   BUFx6f_ASAP7_75t_R
+     6882 2.01E+03   DFFHQNx1_ASAP7_75t_R
+    10108  589.499   HB1xp67_ASAP7_75t_R
+      415   18.152   INVx1_ASAP7_75t_R
+        2    0.117   INVx2_ASAP7_75t_R
+        2    0.146   INVx3_ASAP7_75t_R
+     2115    92.51   INVxp33_ASAP7_75t_R
+      269   11.766   INVxp67_ASAP7_75t_R
+        4     0.35   NAND2x1_ASAP7_75t_R
+     4319  251.884   NAND2xp33_ASAP7_75t_R
+      105    6.124   NAND2xp5_ASAP7_75t_R
+        3    0.481   NAND3x1_ASAP7_75t_R
+     3834  279.499   NAND3xp33_ASAP7_75t_R
+     1053   92.116   NAND4xp25_ASAP7_75t_R
+       15    3.062   NAND4xp75_ASAP7_75t_R
+     1350  137.781   NAND5xp2_ASAP7_75t_R
+       79    6.911   NOR2x1_ASAP7_75t_R
+     6728  392.377   NOR2xp33_ASAP7_75t_R
+      142   12.422   NOR2xp67_ASAP7_75t_R
+       14    2.245   NOR3x1_ASAP7_75t_R
+     1535  111.902   NOR3xp33_ASAP7_75t_R
+     1332  116.523   NOR4xp25_ASAP7_75t_R
+        1    0.204   NOR4xp75_ASAP7_75t_R
+     1516  154.723   NOR5xp2_ASAP7_75t_R
+     4894  428.127   O2A1O1Ixp33_ASAP7_75t_R
+       34    3.966   O2A1O1Ixp5_ASAP7_75t_R
+       52    6.065   OA211x2_ASAP7_75t_R
+      202   20.616   OA21x2_ASAP7_75t_R
+        4      0.7   OA222x2_ASAP7_75t_R
+      268   39.074   OA22x2_ASAP7_75t_R
+      535   78.003   OA33x2_ASAP7_75t_R
+      495   43.303   OAI211xp5_ASAP7_75t_R
+     1369     99.8   OAI21xp33_ASAP7_75t_R
+     6321  460.801   OAI21xp5_ASAP7_75t_R
+     1345  137.271   OAI221xp5_ASAP7_75t_R
+     1270    111.1   OAI22xp33_ASAP7_75t_R
+        9    0.787   OAI22xp5_ASAP7_75t_R
+       19    1.939   OAI311xp33_ASAP7_75t_R
+      537   46.977   OAI31xp33_ASAP7_75t_R
+       10    1.895   OAI31xp67_ASAP7_75t_R
+      120   13.997   OAI321xp33_ASAP7_75t_R
+       69    7.042   OAI32xp33_ASAP7_75t_R
+      240   27.994   OAI33xp33_ASAP7_75t_R
+     1896  165.862   OR2x2_ASAP7_75t_R
+      745   65.173   OR3x1_ASAP7_75t_R
+      316   32.251   OR4x1_ASAP7_75t_R
+       66    7.698   OR5x1_ASAP7_75t_R
+        9    1.443   XNOR2x2_ASAP7_75t_R
+     1941  254.698   XNOR2xp5_ASAP7_75t_R
+        1     0.16   XOR2x2_ASAP7_75t_R
+      387   50.782   XOR2xp5_ASAP7_75t_R
+
+   Chip area for module '\VX_fifo_scoreboard_cost_top': 7721.174340
+     of which used for sequential elements: 2006.791200 (25.99%)
+
+   Estimated number of transistors:          0+
+

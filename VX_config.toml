@@ -53,6 +53,10 @@ VX_CFG_IBUF_SIZE = 4
 VX_CFG_DISPATCH_QUEUE_SIZE = 4
 # Per-warp out-of-order issue window depth; 1 = in-order issue.
 VX_CFG_ISSUE_WINDOW_SIZE = 1
+# Cross-warp priority for W > 1: 0 = oldest-ready pick of every warp competes
+# equally; 1 = warps offering their oldest entry (in-order) win over warps
+# offering a younger one, so out-of-order issue only fills issue bubbles.
+VX_CFG_ISSUE_OOO_FALLBACK = 0
 VX_CFG_ISSUE_WIDTH = "expr: up($VX_CFG_NUM_WARPS / 16)"
 VX_CFG_SIMD_WIDTH = "expr: $VX_CFG_NUM_THREADS"
 VX_CFG_NUM_OPCS = "expr: up($VX_CFG_NUM_WARPS / (4 * $VX_CFG_ISSUE_WIDTH))"

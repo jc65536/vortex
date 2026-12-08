@@ -1,0 +1,4 @@
+job,warps,W,fallback,passed,instrs,cycles,issue_ooo,load_lat,base_w1_cycles,base_sameW_cycles,base_sameW_issue_ooo,base_sameW_load_lat,instrs_match_base,speedup_vs_w1,speedup_vs_base_sameW
+vecadd,8,1,0,True,416,782,0,20.12,782,782,0,20.12,True,1.0,1.0
+sgemv,8,1,0,True,42784,98608,0,14.54,99545,99545,0,14.7,True,1.0095,1.0095
+conv3,8,1,0,True,82976,147492,0,10.86,140254,140254,0,10.58,True,0.9509,0.9509

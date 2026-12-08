@@ -39,6 +39,7 @@ module VX_scoreboard import VX_gpu_pkg::*; #(
     localparam OUT_BUF   = 3; // Use skid buffer (SIZE=2, OUT_REG=1)
     localparam ISSUE_WINDOW_SIZE = `VX_CFG_ISSUE_WINDOW_SIZE;
     localparam WINDOW_IDX_W = `LOG2UP(ISSUE_WINDOW_SIZE);
+    localparam OOO_FALLBACK = (ISSUE_WINDOW_SIZE > 1) && (`VX_CFG_ISSUE_OOO_FALLBACK != 0);
 
     `STATIC_ASSERT ((ISSUE_WINDOW_SIZE >= 1 && ISSUE_WINDOW_SIZE <= 16),
         ("invalid parameter: ISSUE_WINDOW_SIZE=%0d", ISSUE_WINDOW_SIZE))
@@ -69,6 +70,8 @@ module VX_scoreboard import VX_gpu_pkg::*; #(
 
     VX_ibuffer_if staging_if [PER_ISSUE_WARPS]();
     wire [PER_ISSUE_WARPS-1:0] operands_ready;
+    // each warp's oldest entry is ready: its candidate issues in order
+    wire [PER_ISSUE_WARPS-1:0] head_ready;
     // window slot of each warp's issue candidate; nonzero issues out of order
     wire [PER_ISSUE_WARPS-1:0][WINDOW_IDX_W-1:0] issue_idx;
     `UNUSED_VAR (issue_idx)
@@ -272,6 +275,7 @@ module VX_scoreboard import VX_gpu_pkg::*; #(
             end
 
             assign operands_ready[w] = operands_ready_r;
+            assign head_ready[w]     = operands_ready_r;
 
         `ifdef SIMULATION
             reg [31:0] timeout_ctr;
@@ -365,6 +369,7 @@ module VX_scoreboard import VX_gpu_pkg::*; #(
                 .wb_inuse_xregs (wb_inuse_xregs),
                 .fu_goingfull   (fu_goingfull),
                 .operands_ready (operands_ready[w]),
+                .head_ready     (head_ready[w]),
                 .issue_idx      (issue_idx[w]),
                 .ibuffer_if     (ibuffer_if[w]),
                 .staging_if     (staging_if[w])
@@ -384,6 +389,7 @@ module VX_scoreboard import VX_gpu_pkg::*; #(
     end
 
     wire [PER_ISSUE_WARPS-1:0] arb_valid_in;
+    wire [PER_ISSUE_WARPS-1:0] arb_req_in;
     wire [PER_ISSUE_WARPS-1:0][OUT_DATAW-1:0] arb_data_in;
     wire [PER_ISSUE_WARPS-1:0] arb_ready_in;
 
@@ -417,6 +423,18 @@ module VX_scoreboard import VX_gpu_pkg::*; #(
         assign staging_if[w].ready = arb_ready_in[w] && operands_ready[w];
     end
 
+    // OoO fallback: while any warp requests with its oldest entry, warps whose
+    // candidate is a younger (out-of-order) entry do not request, so OoO picks
+    // only fill cycles in which no warp can issue in order. head_ready is a
+    // flop, so this adds one OR-reduce and a mux ahead of the arbiter.
+    if (OOO_FALLBACK) begin : g_ooo_fallback
+        wire [PER_ISSUE_WARPS-1:0] inorder_req = arb_valid_in & head_ready;
+        assign arb_req_in = (| inorder_req) ? inorder_req : arb_valid_in;
+    end else begin : g_no_ooo_fallback
+        `UNUSED_VAR (head_ready)
+        assign arb_req_in = arb_valid_in;
+    end
+
     localparam LOG_NUM_REQS = `LOG2UP(PER_ISSUE_WARPS);
 
     wire                    arb_valid;
@@ -432,7 +450,7 @@ module VX_scoreboard import VX_gpu_pkg::*; #(
     ) out_arb (
         .clk          (clk),
         .reset        (reset),
-        .requests     (arb_valid_in),
+        .requests     (arb_req_in),
         .grant_valid  (arb_valid),
         .grant_index  (arb_index),
         .grant_onehot (arb_onehot),

@@ -1,0 +1,94 @@
+Startpoint: _212458_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _203384_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+
+   Delay     Time   Description
+-----------------------------------------------------------
+   0.000    0.000   clock clk (rise edge)
+   0.000    0.000   clock network delay (ideal)
+   0.000    0.000 ^ _212458_/CLK (DFFHQNx1_ASAP7_75t_R)
+   0.065    0.065 v _212458_/QN (DFFHQNx1_ASAP7_75t_R)
+   0.030    0.095 ^ _106613_/Y (OAI33xp33_ASAP7_75t_R)
+   0.022    0.117 ^ _106619_/Y (OR4x1_ASAP7_75t_R)
+   0.025    0.142 ^ _106620_/Y (BUFx3_ASAP7_75t_R)
+   0.045    0.186 v _106653_/Y (AOI211x1_ASAP7_75t_R)
+   0.062    0.249 v _106656_/Y (OR4x1_ASAP7_75t_R)
+   0.036    0.285 ^ _106678_/Y (NOR4xp75_ASAP7_75t_R)
+   0.023    0.308 v _106722_/Y (NOR4xp25_ASAP7_75t_R)
+   0.076    0.384 ^ _106724_/Y (A2O1A1O1Ixp25_ASAP7_75t_R)
+   0.028    0.412 v _106725_/Y (OAI211xp5_ASAP7_75t_R)
+   0.034    0.446 v _106726_/Y (BUFx3_ASAP7_75t_R)
+   0.028    0.474 v _106818_/Y (BUFx3_ASAP7_75t_R)
+   0.023    0.497 v _108123_/Y (BUFx6f_ASAP7_75t_R)
+   0.031    0.528 v _108355_/Y (BUFx3_ASAP7_75t_R)
+   0.027    0.554 ^ _108480_/Y (NOR3xp33_ASAP7_75t_R)
+   0.023    0.578 v _108486_/Y (OAI21xp33_ASAP7_75t_R)
+   0.023    0.601 ^ _108503_/Y (AOI21xp33_ASAP7_75t_R)
+   0.023    0.624 v _108505_/Y (OAI21xp33_ASAP7_75t_R)
+   0.022    0.647 ^ _108507_/Y (AOI21xp5_ASAP7_75t_R)
+   0.015    0.661 v _108509_/Y (A2O1A1Ixp33_ASAP7_75t_R)
+   0.017    0.678 ^ _108510_/Y (A2O1A1Ixp33_ASAP7_75t_R)
+   0.019    0.697 v _109003_/Y (A2O1A1Ixp33_ASAP7_75t_R)
+   0.017    0.714 ^ _109004_/Y (A2O1A1Ixp33_ASAP7_75t_R)
+   0.023    0.737 v _110798_/Y (A2O1A1Ixp33_ASAP7_75t_R)
+   0.029    0.766 ^ _112671_/Y (A2O1A1O1Ixp25_ASAP7_75t_R)
+   0.022    0.788 ^ _112672_/Y (AO21x1_ASAP7_75t_R)
+   0.000    0.788 ^ _203384_/D (DFFHQNx1_ASAP7_75t_R)
+            0.788   data arrival time
+
+   1.250    1.250   clock clk (rise edge)
+   0.000    1.250   clock network delay (ideal)
+  -0.025    1.225   clock uncertainty
+   0.000    1.225   clock reconvergence pessimism
+            1.225 ^ _203384_/CLK (DFFHQNx1_ASAP7_75t_R)
+  -0.020    1.205   library setup time
+            1.205   data required time
+-----------------------------------------------------------
+            1.205   data required time
+           -0.788   data arrival time
+-----------------------------------------------------------
+            0.417   slack (MET)
+
+
+Startpoint: _212458_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: ibuf_pop[4] (output port clocked by ext_clk)
+Path Group: ext_clk
+Path Type: max
+
+   Delay     Time   Description
+-----------------------------------------------------------
+   0.000    0.000   clock clk (rise edge)
+   0.000    0.000   clock network delay (ideal)
+   0.000    0.000 ^ _212458_/CLK (DFFHQNx1_ASAP7_75t_R)
+   0.065    0.065 v _212458_/QN (DFFHQNx1_ASAP7_75t_R)
+   0.030    0.095 ^ _106613_/Y (OAI33xp33_ASAP7_75t_R)
+   0.022    0.117 ^ _106619_/Y (OR4x1_ASAP7_75t_R)
+   0.025    0.142 ^ _106620_/Y (BUFx3_ASAP7_75t_R)
+   0.026    0.168 ^ _106621_/Y (BUFx3_ASAP7_75t_R)
+   0.031    0.199 ^ _106631_/Y (AO21x2_ASAP7_75t_R)
+   0.031    0.230 v _106635_/Y (OAI22xp33_ASAP7_75t_R)
+   0.047    0.278 v _106650_/Y (OR4x1_ASAP7_75t_R)
+   0.030    0.308 v _106651_/Y (BUFx2_ASAP7_75t_R)
+   0.020    0.328 ^ _106733_/Y (O2A1O1Ixp33_ASAP7_75t_R)
+   0.032    0.360 v _106734_/Y (AOI21xp5_ASAP7_75t_R)
+   0.080    0.440 ^ _128023_/Y (NOR4xp25_ASAP7_75t_R)
+   0.036    0.477 v _128033_/Y (OAI221xp5_ASAP7_75t_R)
+   0.051    0.527 v _128034_/Y (HB1xp67_ASAP7_75t_R)
+   0.054    0.582 v _129073_/Y (HB1xp67_ASAP7_75t_R)
+   0.044    0.625 ^ _137944_/Y (INVx1_ASAP7_75t_R)
+   0.000    0.625 ^ ibuf_pop[4] (out)
+            0.625   data arrival time
+
+   1.250    1.250   clock ext_clk (rise edge)
+   0.000    1.250   clock network delay (ideal)
+   0.000    1.250   clock reconvergence pessimism
+  -0.062    1.188   output external delay
+            1.188   data required time
+-----------------------------------------------------------
+            1.188   data required time
+           -0.625   data arrival time
+-----------------------------------------------------------
+            0.562   slack (MET)
+
+

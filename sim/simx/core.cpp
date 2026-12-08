@@ -682,6 +682,20 @@ public:
         }
       }
 
+      // OoO fallback: warps offering their oldest entry win over warps
+      // offering a younger one, so out-of-order picks only fill bubbles.
+      if (VX_CFG_ISSUE_WINDOW_SIZE > 1 && VX_CFG_ISSUE_OOO_FALLBACK != 0) {
+        BitVector<> inorder_set(PER_ISSUE_WARPS);
+        for (uint32_t w = 0; w < PER_ISSUE_WARPS; ++w) {
+          if (ready_set.test(w) && ready_slot.at(w) == 0) {
+            inorder_set.set(w);
+          }
+        }
+        if (inorder_set.any()) {
+          ready_set = inorder_set;
+        }
+      }
+
       if (ready_set.any()) {
         // select one instruction from ready set
         auto w = ibuffer_arbs_.at(iw).grant(ready_set);

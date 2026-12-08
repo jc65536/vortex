@@ -28,6 +28,7 @@ module VX_issue_window import VX_gpu_pkg::*; #(
     input wire [NUM_EX_UNITS-1:0]   fu_goingfull,
 
     output wire                     operands_ready,
+    output wire                     head_ready,
     output wire [`LOG2UP(SIZE)-1:0] issue_idx,
 
     VX_ibuffer_if.slave             ibuffer_if,
@@ -222,6 +223,7 @@ module VX_issue_window import VX_gpu_pkg::*; #(
     assign staging_if.valid = valid_r[0];
     assign staging_if.data  = data_r[sel];
     assign operands_ready   = (| ready_r);
+    assign head_ready       = ready_r[0];
     assign issue_idx        = sel;
 
 `ifdef SIMULATION

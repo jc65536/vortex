@@ -40,7 +40,7 @@ module VX_scoreboard import VX_gpu_pkg::*; #(
     localparam ISSUE_WINDOW_SIZE = `VX_CFG_ISSUE_WINDOW_SIZE;
     localparam WINDOW_IDX_W = `LOG2UP(ISSUE_WINDOW_SIZE);
 
-    `STATIC_ASSERT ((ISSUE_WINDOW_SIZE >= 1 && ISSUE_WINDOW_SIZE <= 8),
+    `STATIC_ASSERT ((ISSUE_WINDOW_SIZE >= 1 && ISSUE_WINDOW_SIZE <= 16),
         ("invalid parameter: ISSUE_WINDOW_SIZE=%0d", ISSUE_WINDOW_SIZE))
 
     // Per-FU dispatch credits: spent at issue, reclaimed on FU accept, so a

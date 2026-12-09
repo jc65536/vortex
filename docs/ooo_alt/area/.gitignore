@@ -1,0 +1,3 @@
+# raw logs / scratch are never committed (netlists live in build_cost/, which is ignored)
+*.log
+__pycache__/

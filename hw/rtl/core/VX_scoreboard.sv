@@ -362,6 +362,8 @@ module VX_scoreboard import VX_gpu_pkg::*; #(
                 .clk            (clk),
                 .reset          (reset),
                 .wb_inuse_regs  (wb_inuse_regs),
+                .wb_rel_valid   (writeback_fire && writeback_if.data.wb),
+                .wb_rel_rd      (writeback_if.data.rd),
                 .wb_inuse_xregs (wb_inuse_xregs),
                 .fu_goingfull   (fu_goingfull),
                 .operands_ready (operands_ready[w]),

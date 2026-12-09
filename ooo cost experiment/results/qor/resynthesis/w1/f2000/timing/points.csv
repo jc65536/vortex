@@ -1,0 +1,2 @@
+profile,frequency_mhz,period_ns,setup_slack_ns,hold_slack_ns,setup_hold_pass,electrical_violations,input_transition_ns,output_load_ff
+nominal,2000,0.5,-0.213564500,0.020969853,0,0,0.02,5.0

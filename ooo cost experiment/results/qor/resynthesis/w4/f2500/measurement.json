@@ -1,0 +1,15 @@
+{
+  "variant": "ooo4",
+  "target_mhz": 2500,
+  "cell_area_um2": 4895.07462,
+  "sequential_area_um2": 1442.2536,
+  "cell_count": 50017,
+  "ff_count": 4946,
+  "setup_slack_ns": -0.232743219,
+  "hold_slack_ns": 0.01792974,
+  "setup_hold_pass": false,
+  "electrical_violations": 0,
+  "all_reported_checks_pass": false,
+  "rtl_ir_sha256": "b0e109b302a4fe865147c9edf02f32558f1e14bba1a642a28c282333251b6e9e",
+  "netlist_sha256": "2129b9b82e11b07ab6fc5a8edc725468a7cfc127a530d838bd60ae7c117186c4"
+}

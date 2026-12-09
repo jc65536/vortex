@@ -55,8 +55,8 @@
 
 using namespace vortex;
 
-static_assert(VX_CFG_ISSUE_WINDOW_SIZE >= 1 && VX_CFG_ISSUE_WINDOW_SIZE <= 8,
-              "VX_CFG_ISSUE_WINDOW_SIZE must be in [1, 8]");
+static_assert(VX_CFG_ISSUE_WINDOW_SIZE >= 1 && VX_CFG_ISSUE_WINDOW_SIZE <= 16,
+              "VX_CFG_ISSUE_WINDOW_SIZE must be in [1, 16]");
 
 // Per-warp buffering: the ibuffer plus the issue window. The window's oldest
 // slot is the RTL staging buffer, which SimX folds into the ibuffer capacity.

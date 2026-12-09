@@ -1,0 +1,5 @@
+*.log
+*.log.*
+__pycache__/
+results/validation/
+results/reproduced/

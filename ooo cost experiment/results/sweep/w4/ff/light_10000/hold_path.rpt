@@ -1,0 +1,57 @@
+Startpoint: out_ready (input port clocked by ext_clk)
+Endpoint: _99900_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+
+      Delay        Time   Description
+-----------------------------------------------------------------
+   0.000000    0.000000   clock ext_clk (rise edge)
+   0.000000    0.000000   clock network delay (ideal)
+   0.005000    0.005000 ^ input external delay
+   0.000000    0.005000 ^ out_ready (in)
+   0.007558    0.012558 v _82965_/Y (O2A1O1Ixp33_ASAP7_75t_R)
+   0.000000    0.012558 v _99900_/D (DFFHQNx1_ASAP7_75t_R)
+               0.012558   data arrival time
+
+   0.000000    0.000000   clock clk (rise edge)
+   0.000000    0.000000   clock network delay (ideal)
+   0.002000    0.002000   clock uncertainty
+   0.000000    0.002000   clock reconvergence pessimism
+               0.002000 ^ _99900_/CLK (DFFHQNx1_ASAP7_75t_R)
+   0.008241    0.010241   library hold time
+               0.010241   data required time
+-----------------------------------------------------------------
+               0.010241   data required time
+              -0.012558   data arrival time
+-----------------------------------------------------------------
+               0.002317   slack (MET)
+
+
+Startpoint: in_data[106] (input port clocked by ext_clk)
+Endpoint: in_ready (output port clocked by ext_clk)
+Path Group: ext_clk
+Path Type: min
+
+      Delay        Time   Description
+-----------------------------------------------------------------
+   0.000000    0.000000   clock ext_clk (rise edge)
+   0.000000    0.000000   clock network delay (ideal)
+   0.005000    0.005000 ^ input external delay
+   0.000000    0.005000 ^ in_data[106] (in)
+   0.009127    0.014127 v _52253_/Y (INVxp67_ASAP7_75t_R)
+   0.012349    0.026476 ^ _94967_/Y (OAI21xp5_ASAP7_75t_R)
+   0.000000    0.026476 ^ in_ready (out)
+               0.026476   data arrival time
+
+   0.000000    0.000000   clock ext_clk (rise edge)
+   0.000000    0.000000   clock network delay (ideal)
+   0.000000    0.000000   clock reconvergence pessimism
+  -0.005000   -0.005000   output external delay
+              -0.005000   data required time
+-----------------------------------------------------------------
+              -0.005000   data required time
+              -0.026476   data arrival time
+-----------------------------------------------------------------
+               0.031476   slack (MET)
+
+

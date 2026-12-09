@@ -1,0 +1,56 @@
+Startpoint: _94970_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _94970_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+
+      Delay        Time   Description
+-----------------------------------------------------------------
+   0.000000    0.000000   clock clk (rise edge)
+   0.000000    0.000000   clock network delay (ideal)
+   0.000000    0.000000 ^ _94970_/CLK (DFFHQNx1_ASAP7_75t_R)
+   0.031389    0.031389 ^ _94970_/QN (DFFHQNx1_ASAP7_75t_R)
+   0.007829    0.039218 v _50064_/Y (OAI31xp33_ASAP7_75t_R)
+   0.000000    0.039218 v _94970_/D (DFFHQNx1_ASAP7_75t_R)
+               0.039218   data arrival time
+
+   0.000000    0.000000   clock clk (rise edge)
+   0.000000    0.000000   clock network delay (ideal)
+   0.009183    0.009183   clock uncertainty
+   0.000000    0.009183   clock reconvergence pessimism
+               0.009183 ^ _94970_/CLK (DFFHQNx1_ASAP7_75t_R)
+   0.008357    0.017539   library hold time
+               0.017539   data required time
+-----------------------------------------------------------------
+               0.017539   data required time
+              -0.039218   data arrival time
+-----------------------------------------------------------------
+               0.021679   slack (MET)
+
+
+Startpoint: _99688_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: out_data[0] (output port clocked by ext_clk)
+Path Group: ext_clk
+Path Type: min
+
+      Delay        Time   Description
+-----------------------------------------------------------------
+   0.000000    0.000000   clock clk (rise edge)
+   0.000000    0.000000   clock network delay (ideal)
+   0.000000    0.000000 ^ _99688_/CLK (DFFHQNx1_ASAP7_75t_R)
+   0.033323    0.033323 ^ _99688_/QN (DFFHQNx1_ASAP7_75t_R)
+   0.052163    0.085487 v _50003_/Y (INVx1_ASAP7_75t_R)
+   0.000000    0.085487 v out_data[0] (out)
+               0.085487   data arrival time
+
+   0.000000    0.000000   clock ext_clk (rise edge)
+   0.000000    0.000000   clock network delay (ideal)
+   0.000000    0.000000   clock reconvergence pessimism
+  -0.022957   -0.022957   output external delay
+              -0.022957   data required time
+-----------------------------------------------------------------
+              -0.022957   data required time
+              -0.085487   data arrival time
+-----------------------------------------------------------------
+               0.108443   slack (MET)
+
+

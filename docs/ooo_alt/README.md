@@ -85,7 +85,12 @@ Results are cycle-identical on all 16 equivalence runs.
 - **What does explain part of it.** conv3's 8-warp slowdown comes from extra buffering: an in-order run with an
   8-entry buffer is slower still. sgemv's is still unexplained.
 
-## Recommended design (not yet measured as a whole)
+## Recommended design
+
+> **Update:** the combination has since been built and measured in [../ooo_merged/summary.md](../ooo_merged/summary.md).
+> IBUF 2 + W=2 + the area-reduced window + early unlock (level 2) is 14.5–15.5% smaller than the in-order
+> baseline block. It is 1.11–1.15× faster on the apps and 1.42–1.72× faster on stream at 1–4 warps, with no
+> regressions. The projection below was written before that run.
 
 The three adopted changes are independent, so the natural next design combines them. Combined behavior and area have
 not been simulated or synthesized; this is the next experiment to run, not a result:

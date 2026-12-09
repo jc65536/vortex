@@ -918,7 +918,10 @@ module VX_decode import
             decode_sched_valid_r <= 1'b0;
         end else begin
             decode_sched_valid_r  <= fetch_fire;
-            decode_sched_unlock_r <= ~is_wstall;
+            // Instructions fetch already unlocked (FETCH_EARLY_UNLOCK) must not
+            // unlock again: the warp may already have its next fetch in flight.
+            decode_sched_unlock_r <= ~is_wstall
+                && ~((FETCH_EARLY_UNLOCK != 0) && fetch_predecode_safe(fetch_if.data.instr));
             decode_sched_wid_r    <= fetch_if.data.wid;
         `ifdef VX_CFG_EXT_C_ENABLE
             decode_sched_is_rvc_r <= fetch_if.data.is_rvc;

@@ -186,6 +186,11 @@ module VX_scheduler import VX_gpu_pkg::*; #(
             stalled_warps_n[decode_sched_if.wid] = 0;
         end
 
+        // fetch-stage early unlock (non-control instruction returned by icache)
+        if (FETCH_EARLY_UNLOCK != 0 && schedule_if.unlock_valid) begin
+            stalled_warps_n[schedule_if.unlock_wid] = 0;
+        end
+
         // wspawn handling
         if (wspawn_valid && is_single_warp) begin
             active_warps_n |= wspawn.wmask;
@@ -420,7 +425,18 @@ module VX_scheduler import VX_gpu_pkg::*; #(
 
     // schedule the next ready warp
 
-    wire [`VX_CFG_NUM_WARPS-1:0] ready_warps = active_warps & ~stalled_warps;
+    `STATIC_ASSERT ((FETCH_EARLY_UNLOCK >= 0 && FETCH_EARLY_UNLOCK <= 2),
+        ("invalid parameter: FETCH_EARLY_UNLOCK=%0d", FETCH_EARLY_UNLOCK))
+
+    // FETCH_EARLY_UNLOCK=2: the fetch unlock also bypasses the stalled_warps
+    // register, so the warp can be selected in the same cycle its word returns.
+    // A same-cycle reselect re-stalls it (schedule_fire is applied last above).
+    wire [`VX_CFG_NUM_WARPS-1:0] early_unlock_mask;
+    for (genvar i = 0; i < `VX_CFG_NUM_WARPS; ++i) begin : g_early_unlock_mask
+        assign early_unlock_mask[i] = (FETCH_EARLY_UNLOCK == 2) && schedule_if.unlock_valid
+                                   && (schedule_if.unlock_wid == NW_WIDTH'(i));
+    end
+    wire [`VX_CFG_NUM_WARPS-1:0] ready_warps = active_warps & ~(stalled_warps & ~early_unlock_mask);
 
     // Per-warp ibuffer occupancy counter (registered full[i] keeps arbitration
     // off the critical path; full_n feeds an externally registered aggregate
@@ -573,7 +589,8 @@ module VX_scheduler import VX_gpu_pkg::*; #(
             timeout_ctr    <= '0;
             timeout_enable <= 0;
         end else begin
-            if (decode_sched_if.valid && decode_sched_if.unlock) begin
+            if ((decode_sched_if.valid && decode_sched_if.unlock)
+             || (FETCH_EARLY_UNLOCK != 0 && schedule_if.unlock_valid)) begin
                 timeout_enable <= 1;
             end
             if (timeout_enable && active_warps !=0 && active_warps == stalled_warps) begin

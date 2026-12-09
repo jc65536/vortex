@@ -155,6 +155,10 @@ module VX_fetch import VX_gpu_pkg::*; #(
     assign schedule_if.ready = (sched_req_valid && ~follow_req_valid && icache_req_ready)
                              || sched_buffered_match;
 
+    // Early unlock is not supported with RVC (FETCH_EARLY_UNLOCK forced to 0).
+    assign schedule_if.unlock_valid = 1'b0;
+    assign schedule_if.unlock_wid   = '0;
+
     VX_decompressor #(
         .INSTANCE_ID (INSTANCE_ID)
     ) decompressor (
@@ -196,6 +200,35 @@ module VX_fetch import VX_gpu_pkg::*; #(
     assign icache_req_tag   = {icache_req_uuid, icache_req_wid};
     assign schedule_if.ibuf_pop = fetch_if.ibuf_pop;
     assign schedule_if.ready = icache_req_ready;
+
+    // Non-speculative early unlock: predecode the returned word; if it can
+    // never be a control instruction, release the warp's fetch stall now
+    // instead of one cycle later from decode. Only on response fire, so a
+    // backpressured response never lets a second request alias tag_store.
+    if (FETCH_EARLY_UNLOCK != 0) begin : g_early_unlock
+        assign schedule_if.unlock_valid = icache_bus_if.rsp_valid && icache_bus_if.rsp_ready
+                                       && fetch_predecode_safe(icache_bus_if.rsp_data.data);
+        assign schedule_if.unlock_wid   = rsp_tag;
+    `ifndef SYNTHESIS
+        // Check: early unlock must never allow two outstanding requests per warp.
+        reg [`VX_CFG_NUM_WARPS-1:0] dbg_inflight;
+        wire dbg_rsp_fire = icache_bus_if.rsp_valid && icache_bus_if.rsp_ready;
+        always @(posedge clk) begin
+            if (reset) begin
+                dbg_inflight <= '0;
+            end else begin
+                if (dbg_rsp_fire) dbg_inflight[rsp_tag] <= 1'b0;
+                if (icache_req_fire) dbg_inflight[icache_req_wid] <= 1'b1;
+            end
+        end
+        `RUNTIME_ASSERT(!(icache_req_fire && dbg_inflight[icache_req_wid]
+                          && !(dbg_rsp_fire && rsp_tag == icache_req_wid)),
+            ("%t: *** %s two fetches in flight for wid=%0d", $time, INSTANCE_ID, icache_req_wid))
+    `endif
+    end else begin : g_no_early_unlock
+        assign schedule_if.unlock_valid = 1'b0;
+        assign schedule_if.unlock_wid   = '0;
+    end
 
     assign fetch_if.valid       = icache_bus_if.rsp_valid;
     assign fetch_if.data.tmask  = rsp_tmask;

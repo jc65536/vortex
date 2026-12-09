@@ -1,0 +1,166 @@
+OpenSTA 3.1.0 2f6ccdaeee Copyright (c) 2026, Parallax Software, Inc.
+License GPLv3: GNU GPL version 3 <http://gnu.org/licenses/gpl.html>
+
+This is free software, and you are free to change and redistribute it
+under certain conditions; type `show_copying' for details. 
+This program comes with ABSOLUTELY NO WARRANTY; for details type `show_warranty'.
+read_liberty /vortex/.ignore/alt-fetch_wt/build_cost/frontend/_common/lib/asap7_rvt_tt.lib
+Warning 1212: /vortex/.ignore/alt-fetch_wt/build_cost/frontend/_common/lib/asap7_rvt_tt.lib line 19966, timing group from output port.
+Warning 1212: /vortex/.ignore/alt-fetch_wt/build_cost/frontend/_common/lib/asap7_rvt_tt.lib line 19999, timing group from output port.
+Warning 1212: /vortex/.ignore/alt-fetch_wt/build_cost/frontend/_common/lib/asap7_rvt_tt.lib line 20032, timing group from output port.
+Warning 1212: /vortex/.ignore/alt-fetch_wt/build_cost/frontend/_common/lib/asap7_rvt_tt.lib line 20065, timing group from output port.
+Warning 1212: /vortex/.ignore/alt-fetch_wt/build_cost/frontend/_common/lib/asap7_rvt_tt.lib line 20098, timing group from output port.
+Warning 1212: /vortex/.ignore/alt-fetch_wt/build_cost/frontend/_common/lib/asap7_rvt_tt.lib line 20131, timing group from output port.
+Warning 1212: /vortex/.ignore/alt-fetch_wt/build_cost/frontend/_common/lib/asap7_rvt_tt.lib line 20164, timing group from output port.
+Warning 1212: /vortex/.ignore/alt-fetch_wt/build_cost/frontend/_common/lib/asap7_rvt_tt.lib line 21560, timing group from output port.
+Warning 1212: /vortex/.ignore/alt-fetch_wt/build_cost/frontend/_common/lib/asap7_rvt_tt.lib line 21593, timing group from output port.
+Warning 1212: /vortex/.ignore/alt-fetch_wt/build_cost/frontend/_common/lib/asap7_rvt_tt.lib line 21626, timing group from output port.
+read_verilog out/VX_frontend_cost_top_mapped.v
+link_design VX_frontend_cost_top
+read_sdc out/VX_frontend_cost_top.resolved.sdc
+ time 1ns
+ capacitance 1fF
+ resistance 1kohm
+ voltage 1v
+ current 1mA
+ power 1pW
+ distance 1um
+Clock                   Period          Waveform
+----------------------------------------------------
+clk                       1.25        0.00      0.62
+ext_clk                   1.25        0.00      0.62
+wns max 0.0000
+tns max 0.0000
+worst slack max 0.5059
+Startpoint: _31041_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _30589_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+
+   Delay     Time   Description
+-----------------------------------------------------------
+   0.000    0.000   clock clk (rise edge)
+   0.000    0.000   clock network delay (ideal)
+   0.000    0.000 ^ _31041_/CLK (DFFHQNx1_ASAP7_75t_R)
+   0.074    0.074 ^ _31041_/QN (DFFHQNx1_ASAP7_75t_R)
+   0.036    0.110 v _23319_/Y (NOR2xp33_ASAP7_75t_R)
+   0.035    0.145 ^ _23320_/Y (AOI21x1_ASAP7_75t_R)
+   0.040    0.185 ^ _23402_/Y (AND4x1_ASAP7_75t_R)
+   0.045    0.230 v _23567_/Y (NAND5xp2_ASAP7_75t_R)
+   0.065    0.296 ^ _23865_/Y (A2O1A1Ixp33_ASAP7_75t_R)
+   0.025    0.321 v _24007_/Y (NAND2x1_ASAP7_75t_R)
+   0.029    0.350 v _24046_/Y (AO21x1_ASAP7_75t_R)
+   0.028    0.378 v _24050_/Y (OR3x1_ASAP7_75t_R)
+   0.020    0.398 ^ _24052_/Y (A2O1A1Ixp33_ASAP7_75t_R)
+   0.023    0.421 v _24906_/Y (A2O1A1O1Ixp25_ASAP7_75t_R)
+   0.036    0.457 ^ _24909_/Y (O2A1O1Ixp33_ASAP7_75t_R)
+   0.021    0.478 v _24913_/Y (O2A1O1Ixp33_ASAP7_75t_R)
+   0.026    0.503 ^ _24915_/Y (O2A1O1Ixp33_ASAP7_75t_R)
+   0.026    0.529 v _24917_/Y (O2A1O1Ixp5_ASAP7_75t_R)
+   0.029    0.559 ^ _24923_/Y (NOR2xp33_ASAP7_75t_R)
+   0.015    0.574 v _24924_/Y (A2O1A1Ixp33_ASAP7_75t_R)
+   0.031    0.604 ^ _24927_/Y (A2O1A1O1Ixp25_ASAP7_75t_R)
+   0.017    0.622 v _24928_/Y (OAI21xp5_ASAP7_75t_R)
+   0.024    0.646 ^ _24931_/Y (A2O1A1O1Ixp25_ASAP7_75t_R)
+   0.025    0.670 ^ _24932_/Y (BUFx2_ASAP7_75t_R)
+   0.000    0.670 ^ _30589_/D (DFFHQNx1_ASAP7_75t_R)
+            0.670   data arrival time
+
+   1.250    1.250   clock clk (rise edge)
+   0.000    1.250   clock network delay (ideal)
+  -0.025    1.225   clock uncertainty
+   0.000    1.225   clock reconvergence pessimism
+            1.225 ^ _30589_/CLK (DFFHQNx1_ASAP7_75t_R)
+  -0.017    1.208   library setup time
+            1.208   data required time
+-----------------------------------------------------------
+            1.208   data required time
+           -0.670   data arrival time
+-----------------------------------------------------------
+            0.538   slack (MET)
+
+
+Startpoint: _29780_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: csr_cta_csrs[10] (output port clocked by ext_clk)
+Path Group: ext_clk
+Path Type: max
+
+   Delay     Time   Description
+-----------------------------------------------------------
+   0.000    0.000   clock clk (rise edge)
+   0.000    0.000   clock network delay (ideal)
+   0.000    0.000 ^ _29780_/CLK (DFFHQNx1_ASAP7_75t_R)
+   0.043    0.043 v _29780_/QN (DFFHQNx1_ASAP7_75t_R)
+   0.639    0.682 ^ _19935_/Y (INVx1_ASAP7_75t_R)
+   0.000    0.682 ^ csr_cta_csrs[10] (out)
+            0.682   data arrival time
+
+   1.250    1.250   clock ext_clk (rise edge)
+   0.000    1.250   clock network delay (ideal)
+   0.000    1.250   clock reconvergence pessimism
+  -0.062    1.188   output external delay
+            1.188   data required time
+-----------------------------------------------------------
+            1.188   data required time
+           -0.682   data arrival time
+-----------------------------------------------------------
+            0.506   slack (MET)
+
+
+Startpoint: _29071_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _29033_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+
+   Delay     Time   Description
+-----------------------------------------------------------
+   0.000    0.000   clock clk (rise edge)
+   0.000    0.000   clock network delay (ideal)
+   0.000    0.000 ^ _29071_/CLK (DFFHQNx1_ASAP7_75t_R)
+   0.043    0.043 ^ _29071_/QN (DFFHQNx1_ASAP7_75t_R)
+   0.008    0.051 v _18120_/Y (INVx1_ASAP7_75t_R)
+   0.000    0.051 v _29033_/D (DFFHQNx1_ASAP7_75t_R)
+            0.051   data arrival time
+
+   0.000    0.000   clock clk (rise edge)
+   0.000    0.000   clock network delay (ideal)
+   0.025    0.025   clock uncertainty
+   0.000    0.025   clock reconvergence pessimism
+            0.025 ^ _29033_/CLK (DFFHQNx1_ASAP7_75t_R)
+   0.009    0.034   library hold time
+            0.034   data required time
+-----------------------------------------------------------
+            0.034   data required time
+           -0.051   data arrival time
+-----------------------------------------------------------
+            0.017   slack (MET)
+
+
+Startpoint: csr_rd_cta_id[0] (input port clocked by ext_clk)
+Endpoint: csr_cta_csrs[333] (output port clocked by ext_clk)
+Path Group: ext_clk
+Path Type: min
+
+   Delay     Time   Description
+-----------------------------------------------------------
+   0.000    0.000   clock ext_clk (rise edge)
+   0.000    0.000   clock network delay (ideal)
+   0.062    0.062 ^ input external delay
+   0.000    0.062 ^ csr_rd_cta_id[0] (in)
+   0.000    0.062 ^ csr_cta_csrs[333] (out)
+            0.062   data arrival time
+
+   0.000    0.000   clock ext_clk (rise edge)
+   0.000    0.000   clock network delay (ideal)
+   0.000    0.000   clock reconvergence pessimism
+  -0.062   -0.062   output external delay
+           -0.062   data required time
+-----------------------------------------------------------
+           -0.062   data required time
+           -0.062   data arrival time
+-----------------------------------------------------------
+            0.125   slack (MET)
+
+
+INFO: SAIF_FILE not provided; power is vectorless/default.
+STA done.

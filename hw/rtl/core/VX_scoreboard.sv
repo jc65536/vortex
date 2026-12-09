@@ -40,7 +40,7 @@ module VX_scoreboard import VX_gpu_pkg::*; #(
     localparam ISSUE_WINDOW_SIZE = `VX_CFG_ISSUE_WINDOW_SIZE;
     localparam WINDOW_IDX_W = `LOG2UP(ISSUE_WINDOW_SIZE);
 
-    `STATIC_ASSERT ((ISSUE_WINDOW_SIZE >= 1 && ISSUE_WINDOW_SIZE <= 8),
+    `STATIC_ASSERT ((ISSUE_WINDOW_SIZE >= 1 && ISSUE_WINDOW_SIZE <= 16),
         ("invalid parameter: ISSUE_WINDOW_SIZE=%0d", ISSUE_WINDOW_SIZE))
 
     // Per-FU dispatch credits: spent at issue, reclaimed on FU accept, so a
@@ -362,6 +362,8 @@ module VX_scoreboard import VX_gpu_pkg::*; #(
                 .clk            (clk),
                 .reset          (reset),
                 .wb_inuse_regs  (wb_inuse_regs),
+                .wb_rel_valid   (writeback_fire && writeback_if.data.wb),
+                .wb_rel_rd      (writeback_if.data.rd),
                 .wb_inuse_xregs (wb_inuse_xregs),
                 .fu_goingfull   (fu_goingfull),
                 .operands_ready (operands_ready[w]),

@@ -1,0 +1,27 @@
+W,part,um2,pct_of_window
+2,"GPR/xreg busy reduction (regs_mask decode & wb_inuse, W+1 copies)",154.2,43.0
+2,"dependency matrix (rw/war compares, bits, shift, rsv)",16.9,4.7
+2,"class/FU terms (serial, LSU order, fu_goingfull)",5.9,1.6
+2,hazard-term overlap (sum of singles - joint),-4.3,-1.2
+2,passive payload flops (68 b/entry),39.7,11.1
+2,passive payload output mux (data_r[sel]),11.7,3.3
+2,passive payload insert/shift next-state muxes,59.5,16.6
+2,control payload flops (40 b/entry),23.3,6.5
+2,valid/ready/rw/war flops,1.7,0.5
+2,"control-field shift/insert/out muxes, queue control, oldest-ready select",50.2,14.0
+2,TOTAL standalone window (baseline),358.9,100.0
+2,TOTAL standalone window after R1 (incremental operand busy),266.9,74.4
+2,TOTAL standalone window after R1+R2 (final),233.3,65.0
+4,"GPR/xreg busy reduction (regs_mask decode & wb_inuse, W+1 copies)",252.7,36.5
+4,"dependency matrix (rw/war compares, bits, shift, rsv)",33.0,4.8
+4,"class/FU terms (serial, LSU order, fu_goingfull)",8.4,1.2
+4,hazard-term overlap (sum of singles - joint),-1.4,-0.2
+4,passive payload flops (68 b/entry),79.3,11.5
+4,passive payload output mux (data_r[sel]),20.6,3.0
+4,passive payload insert/shift next-state muxes,135.8,19.6
+4,control payload flops (40 b/entry),46.7,6.7
+4,valid/ready/rw/war flops,5.8,0.8
+4,"control-field shift/insert/out muxes, queue control, oldest-ready select",111.4,16.1
+4,TOTAL standalone window (baseline),692.2,100.0
+4,TOTAL standalone window after R1 (incremental operand busy),524.9,75.8
+4,TOTAL standalone window after R1+R2 (final),460.3,66.5

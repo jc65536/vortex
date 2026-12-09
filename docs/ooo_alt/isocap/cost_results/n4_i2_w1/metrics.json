@@ -1,0 +1,32 @@
+{
+ "cell_area_um2": 1766.702,
+ "seq_area_um2": 651.434,
+ "cell_count": 17409,
+ "ff_count": 2234,
+ "netlist_sha256": "3eb45ae0f5af229e999c06fc4b53a9b409a102a62bcf3a5cf74451b163dc4d59",
+ "synth_report_setup_slack_ns": 0.5466,
+ "fmax_tt_mhz": 1444,
+ "ffail_tt_mhz": 1445,
+ "tt_setup_slack_800_ns": 0.546554863,
+ "tt_hold_slack_800_ns": 0.022942593,
+ "tt_elec_viol_800": 0,
+ "fmax_ss_mhz": 957,
+ "ffail_ss_mhz": 958,
+ "ss_setup_slack_800_ns": 0.201170534,
+ "ss_hold_slack_800_ns": 0.045212112,
+ "ss_elec_viol_800": 0,
+ "fmax_ff_mhz": 2001,
+ "ffail_ff_mhz": 2002,
+ "ff_setup_slack_800_ns": 0.735481739,
+ "ff_hold_slack_800_ns": 0.007449229,
+ "ff_elec_viol_800": 0,
+ "warps": 4,
+ "ibuf": 2,
+ "window": 1,
+ "freq_mhz": 800,
+ "rtl_test": {
+  "rc": 0,
+  "cases_passed": 9,
+  "all_pass": true
+ }
+}

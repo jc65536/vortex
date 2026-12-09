@@ -1,0 +1,104 @@
+
+27. Printing statistics.
+
+=== VX_fifo_scoreboard_cost_top ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+    40310        - wires
+    40726        - wire bits
+       12        - public wires
+      428        - public wire bits
+       12        - ports
+      428        - port bits
+    40410  3832.44 cells
+     2775  242.757   A2O1A1Ixp33_ASAP7_75t_R
+      111   14.565   A2O1A1O1Ixp25_ASAP7_75t_R
+      275   24.057   AND2x2_ASAP7_75t_R
+        1    0.146   AND2x4_ASAP7_75t_R
+      118   10.323   AND3x1_ASAP7_75t_R
+       47    4.797   AND4x1_ASAP7_75t_R
+        2    0.233   AND4x2_ASAP7_75t_R
+       35    4.082   AND5x1_ASAP7_75t_R
+      313   27.381   AO21x1_ASAP7_75t_R
+        2    0.292   AO221x1_ASAP7_75t_R
+        9    1.181   AO22x1_ASAP7_75t_R
+        1    0.117   AO32x1_ASAP7_75t_R
+        9    1.312   AO33x2_ASAP7_75t_R
+        1    0.175   AOI211x1_ASAP7_75t_R
+       21    1.837   AOI211xp5_ASAP7_75t_R
+       20    2.333   AOI21x1_ASAP7_75t_R
+     2700   196.83   AOI21xp33_ASAP7_75t_R
+      109    7.946   AOI21xp5_ASAP7_75t_R
+       32    3.266   AOI221xp5_ASAP7_75t_R
+      428   37.441   AOI22xp33_ASAP7_75t_R
+       45    3.937   AOI22xp5_ASAP7_75t_R
+       16    1.633   AOI311xp33_ASAP7_75t_R
+      539   47.152   AOI31xp33_ASAP7_75t_R
+       48    5.599   AOI321xp33_ASAP7_75t_R
+      113   11.533   AOI32xp33_ASAP7_75t_R
+      323   37.675   AOI33xp33_ASAP7_75t_R
+        2    0.525   BUFx12f_ASAP7_75t_R
+      393    28.65   BUFx2_ASAP7_75t_R
+       33    2.887   BUFx3_ASAP7_75t_R
+        2    0.233   BUFx4f_ASAP7_75t_R
+       10    1.458   BUFx6f_ASAP7_75t_R
+     3186  929.038   DFFHQNx1_ASAP7_75t_R
+     4626  269.788   HB1xp67_ASAP7_75t_R
+      224    9.798   INVx1_ASAP7_75t_R
+        2    0.117   INVx2_ASAP7_75t_R
+        1    0.073   INVx3_ASAP7_75t_R
+      490   21.433   INVxp33_ASAP7_75t_R
+      137    5.992   INVxp67_ASAP7_75t_R
+        1    0.087   NAND2x1_ASAP7_75t_R
+     2484  144.867   NAND2xp33_ASAP7_75t_R
+      268    15.63   NAND2xp5_ASAP7_75t_R
+        1     0.16   NAND3x1_ASAP7_75t_R
+     1170   85.293   NAND3xp33_ASAP7_75t_R
+      583   51.001   NAND4xp25_ASAP7_75t_R
+       21    4.287   NAND4xp75_ASAP7_75t_R
+      793   80.934   NAND5xp2_ASAP7_75t_R
+       66    5.774   NOR2x1_ASAP7_75t_R
+        2    0.233   NOR2x1p5_ASAP7_75t_R
+     4049  236.138   NOR2xp33_ASAP7_75t_R
+       82    7.173   NOR2xp67_ASAP7_75t_R
+        5    0.802   NOR3x1_ASAP7_75t_R
+      683   49.791   NOR3xp33_ASAP7_75t_R
+      579   50.651   NOR4xp25_ASAP7_75t_R
+       17     3.47   NOR4xp75_ASAP7_75t_R
+      716   73.075   NOR5xp2_ASAP7_75t_R
+     1816  158.864   O2A1O1Ixp33_ASAP7_75t_R
+       11    1.283   O2A1O1Ixp5_ASAP7_75t_R
+      277   28.271   OA21x2_ASAP7_75t_R
+       47    6.853   OA22x2_ASAP7_75t_R
+      288    41.99   OA33x2_ASAP7_75t_R
+      177   15.484   OAI211xp5_ASAP7_75t_R
+        2    0.233   OAI21x1_ASAP7_75t_R
+     1228   89.521   OAI21xp33_ASAP7_75t_R
+     2919  212.795   OAI21xp5_ASAP7_75t_R
+      804   82.056   OAI221xp5_ASAP7_75t_R
+      646   56.512   OAI22xp33_ASAP7_75t_R
+        1    0.087   OAI22xp5_ASAP7_75t_R
+       21    2.143   OAI311xp33_ASAP7_75t_R
+      262    22.92   OAI31xp33_ASAP7_75t_R
+       32    3.732   OAI321xp33_ASAP7_75t_R
+        9    0.919   OAI32xp33_ASAP7_75t_R
+      152   17.729   OAI33xp33_ASAP7_75t_R
+     1130   98.852   OR2x2_ASAP7_75t_R
+      414   36.217   OR3x1_ASAP7_75t_R
+       76    7.757   OR4x1_ASAP7_75t_R
+        1    0.117   OR4x2_ASAP7_75t_R
+       82    9.564   OR5x1_ASAP7_75t_R
+        1    0.175   XNOR2x1_ASAP7_75t_R
+       11    1.764   XNOR2x2_ASAP7_75t_R
+     1066  139.881   XNOR2xp5_ASAP7_75t_R
+        1    0.175   XOR2x1_ASAP7_75t_R
+        4    0.642   XOR2x2_ASAP7_75t_R
+      213    27.95   XOR2xp5_ASAP7_75t_R
+
+   Chip area for module '\VX_fifo_scoreboard_cost_top': 3832.440480
+     of which used for sequential elements: 929.037600 (24.24%)
+
+   Estimated number of transistors:          0+
+

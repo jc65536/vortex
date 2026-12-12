@@ -1,0 +1,513 @@
+\documentclass[conference,10pt]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,fit,arrows.meta,shadows,calc,shapes.geometric}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\W}{$W$}
+\newcommand{\TODO}[1]{\fbox{\parbox{0.95\linewidth}{\color{red}\small\textbf{PLACEHOLDER:} #1}}}
+
+\definecolor{newc}{RGB}{230,120,20}
+
+\begin{document}
+
+\title{A Per-Warp Out-of-Order Issue Window for the Vortex GPU}
+\author{\IEEEauthorblockN{Jason Cheng and Yimeng Sun}
+\IEEEauthorblockA{CS254A Project \#3: Out-of-Order Execution\\
+\url{https://github.com/jc65536/vortex} (branch \texttt{ooo-issue-window})}}
+\maketitle
+
+%=====================================================================
+\section{Introduction and Motivation}
+%=====================================================================
+
+\textbf{Problem.} GPUs hide memory latency by switching warps: while one warp
+(a group of threads sharing a PC; 4 threads here) waits on a load, the
+scheduler issues from another. This works poorly when (i)~only a few warps are
+resident, or (ii)~warps stall at the same time, e.g.\ right after a barrier,
+all waiting on similar loads. Each warp often has independent work right behind
+its stalled load, but Vortex, an open-source RISC-V GPU, issues strictly in
+program order within a warp. Out-of-order (OoO) issue could recover that
+instruction throughput, and fewer warps also cost less per-warp overhead
+(register-file rows, scheduler entries).
+
+\textbf{Research questions.} \emph{Q1:} can a per-warp OoO issue window improve
+performance when there are few warps or all warps stall together?
+\emph{Q2:} at what window size does the window equal the performance of adding
+more warps, and at what hardware cost?
+
+\textbf{This work.} We add a parameterizable, \emph{non-speculative} OoO issue
+window of \W{} entries per warp to Vortex v3.0, in both the RTL and the SimX
+cycle model (\code{VX\_CFG\_ISSUE\_WINDOW\_SIZE}, 1--16; \W{}=1 is
+cycle-identical to v3.0). It needs no branch prediction, renaming or reorder
+buffer because Vortex never fetches past an unresolved control instruction.
+We answer Q1/Q2 with a benchmark suite that separates reordering from the extra
+buffering each slot adds, a warps\,$\times$\,\W{} sweep (1--32 warps, \W{} up
+to 12) in RTL simulation, and ASAP7 synthesis; then remove the bottlenecks the
+first results exposed with three optimizations (early fetch, a smaller
+instruction buffer, an area-reduced window). sCROOGe~\cite{scrooge} also builds
+OoO issue in Vortex RTL, but targets many-warp cores (Sec.~\ref{sec:scrooge}).
+
+%=====================================================================
+\section{Implementation}
+%=====================================================================
+
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize,
+  blk/.style={draw, rounded corners=1.5pt, align=center, minimum height=9mm, inner sep=2.5pt, fill=white},
+  stk/.style={blk, double copy shadow={shadow xshift=2pt, shadow yshift=2pt}},
+  new/.style={draw=newc!80!black, fill=newc!18, very thick},
+  arr/.style={-{Latex[length=1.6mm]}},
+  fb/.style={-{Latex[length=1.6mm]}, densely dashed, black!60},
+  nfb/.style={-{Latex[length=1.6mm]}, densely dashed, newc!90!black, thick},
+  lbl/.style={font=\scriptsize, fill=white, inner sep=1pt}]
+  \node[blk] (sch) at (0,0) {Warp\\scheduler};
+  \node[blk] (fet) at (1.75,0) {Fetch\\(I-cache)};
+  \node[blk] (dec) at (3.45,0) {Decode};
+  \node[stk] (ib)  at (5.35,0) {ibuffer\\FIFO\\(\code{IBUF\_SIZE})};
+  \node[stk] (uop) at (7.25,0) {uop\\sequencer};
+  \node[stk, new, minimum width=27mm] (win) at (9.75,0) {\textbf{issue window}\\\W{} entries, oldest-ready\\[-1pt]{\scriptsize(v3.0: 1-entry staging slot)}};
+  \node[blk] (arb) at (12.45,0) {warp\\arbiter\\(GTO)};
+  \node[blk] (opc) at (14.25,0) {operand\\collectors\\(reg.\ file)};
+  \node[blk] (dsp) at (16.05,0) {dispatch\\(per-FU\\queues)};
+  \node[blk] (fu)  at (17.95,0) {ALU, FPU\\LSU, SFU};
+  \node[blk] (cmt) at (19.65,0) {Commit /\\writeback};
+  \foreach \a/\b in {sch/fet,fet/dec,dec/ib,ib/uop,uop/win,win/arb,arb/opc,opc/dsp,dsp/fu,fu/cmt}
+    \draw[arr] (\a) -- (\b);
+  \node[draw, black!50, dashed, rounded corners, fit={(win)(arb)($(win.south)+(0,-0.38)$)}, inner xsep=5pt, inner ysep=3pt] (sb) {};
+  \node[font=\scriptsize, anchor=south, inner sep=2pt] at (sb.south) {scoreboard: busy bits, FU credits, FU lock};
+  \node[draw, black!70, rounded corners, fit=(ib)(dsp)(sb), inner xsep=5pt, inner ysep=4pt, yshift=-3pt, label={[font=\scriptsize\bfseries, anchor=south east, inner sep=1pt]north east:issue slice (one issue/cycle)}] (slice) {};
+  % feedback paths below
+  \draw[fb] (dec.south) -- ++(0,-0.75) -| node[lbl, pos=0.25] {unlock (non-control)} ($(sch.south)+(0.25,0)$);
+  \draw[fb] ($(ib.south)+(0,-0.1)$) -- ++(0,-1.05) -| node[lbl, pos=0.3] {fetch credit} ($(sch.south)$);
+  \draw[fb] (fu.south) -- ++(0,-1.5) -| node[lbl, pos=0.12] {control instr.\ resolved: unlock (branch, warp control, barrier)} ($(sch.south)+(-0.25,0)$);
+  % above
+  \draw[nfb] (fet.north) -- ++(0,0.55) -| node[lbl, pos=0.25, text=newc!90!black] {early unlock (predecode)} (sch.north);
+  \draw[fb] (cmt.north) -- ++(0,1.15) -| node[lbl, pos=0.2] {writeback: release busy registers} (win.north);
+\end{tikzpicture}}
+\caption{Vortex core pipeline (stacked boxes are per warp). Only the shaded
+block changes in the window design. Dashed arrows are the unlock and credit
+loops that keep fetch non-speculative; the orange path is the optional early
+fetch unlock (Sec.~\ref{sec:frontend}).}
+\label{fig:pipeline}
+\end{figure*}
+
+\subsection{In-order architecture}
+\label{sec:baseline}
+
+Fig.~\ref{fig:pipeline} shows one core. Each cycle the warp scheduler picks one
+warp to fetch for and marks it \emph{stalled}. Decode releases the stall for
+ordinary instructions; for control instructions (branches, jumps, thread-mask
+changes, divergence split/join, barriers, warp spawn) it holds until execute
+resolves the warp's next PC. So \emph{a warp never has an instruction in flight
+past an unresolved control instruction}, and nothing is ever squashed. Fetch is
+also credit-limited: a warp is fetched only while its instruction buffer has
+room.
+
+An issue slice (one per 16 warps) issues one instruction per cycle. Decoded
+instructions wait in a per-warp FIFO \emph{ibuffer} (\code{IBUF\_SIZE}=4), pass
+a \emph{uop sequencer} that expands complex (tensor/graphics) instructions into
+micro-ops, and reach a one-entry per-warp \emph{staging slot}. The
+\emph{scoreboard} keeps a busy bit per register, set when a writer issues and
+cleared at its writeback, blocking RAW and WAW hazards against in-flight
+instructions; per-FU credits; and an FU lock that keeps a micro-op sequence
+contiguous. A greedy-then-oldest (GTO) \emph{warp arbiter} picks one warp whose
+staged instruction is ready; its operands are read by that warp's operand
+collector, in issue order, and it is dispatched to an FU queue. FU latencies
+differ, so \emph{writeback is already out of order}. This is safe because the
+scoreboard covers RAW/WAW, in-order issue plus in-order operand reads ensure an
+older reader reads before a younger writer executes (WAR), and nothing is
+speculative.
+
+The staged instruction is the only one of its warp the issue logic sees: in
+\code{lw x5; add x6,x5,x2; mul x7,x3,x4}, the independent \code{mul} waits
+behind the \code{add} for the whole miss. The staging slot's ready bit is a flop
+computed a cycle ahead, and it is timing-critical: whether the slot next holds
+the same instruction (\emph{hold}) or the next one (\emph{fire}) depends on this
+cycle's arbiter grant. Vortex computes both hazard checks in parallel and lets
+the grant drive only a final 2:1 mux, so the arbiter is never chained to the
+register-busy lookup. The window preserves this.
+
+\subsection{Per-warp OoO design and issue rules}
+\label{sec:window}
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize,
+  cell/.style={draw, minimum height=5.5mm, inner sep=1.5pt, anchor=west, fill=white},
+  arr/.style={-{Latex[length=1.5mm]}},
+  lbl/.style={font=\scriptsize, inner sep=1pt}]
+  \foreach \x/\t in {0.3/age, 1.35/slot, 3.0/hazard fields, 4.95/busy, 5.95/deps, 6.85/rdy}
+    \node[font=\scriptsize\itshape] at (\x,0.55) {\t};
+  \foreach \r/\n/\s in {0/0 (oldest)/0,1/1/1,2/{\vdots}/x,3/{$W{-}1$}/{W-1}} {
+    \pgfmathsetmacro{\y}{-0.62*\r}
+    \node[font=\scriptsize] at (0.3,\y) {\n};
+    \ifnum\r=2\relax\else
+    \node[cell, minimum width=8mm, inner sep=0.5pt] at (0.95,\y) {$s_{\s}$};
+    \node[cell, minimum width=27mm, font=\scriptsize] at (1.75,\y) {type, rd, rs1--3, CSRs};
+    \node[cell, minimum width=9mm, fill=newc!18, font=\scriptsize] at (4.5,\y) {4\,b};
+    \node[cell, minimum width=11mm, font=\scriptsize] at (5.4,\y) {RW, WAR};
+    \node[cell, minimum width=5mm] at (6.6,\y) {};
+    \fi
+  }
+  \node[draw, rounded corners=1pt, fit={(-0.4,0.8) (7.2,-2.1)}, inner sep=1pt, label={[font=\scriptsize\bfseries, anchor=south west, inner sep=1pt]north west:age-ordered collapsing queue (index $=$ age)}] (q) {};
+  \node[draw, trapezium, trapezium angle=70, shape border rotate=270, minimum height=8mm, minimum width=12mm, align=center, font=\scriptsize] (pe) at (8.15,-0.95) {oldest\\ready};
+  \draw[arr] (7.2,-0.95) -- (pe.west);
+  \node[draw, fill=newc!18, minimum width=23mm, minimum height=12mm, align=center, font=\scriptsize] (pay) at (8.3,-3.1) {payload slots \code{pay[W]}\\(PC, tmask, op args,\\uuid), fixed until issue};
+  \node[draw, trapezium, trapezium angle=70, shape border rotate=270, minimum height=7mm, minimum width=9mm, font=\scriptsize] (mx) at (10.1,-1.95) {mux};
+  \draw[arr] (pe.east) -| node[lbl, above, pos=0.25] {$\mathit{sel}$, $s_{\mathit{sel}}$} (mx.north);
+  \draw[arr] (pay.east) -| (mx.south);
+  \draw[arr] (mx.east) -- ++(0.45,0) node[right, align=left, font=\scriptsize] {to warp\\arbiter};
+  \node[draw, align=center, font=\scriptsize, fill=white] (in) at (3.1,-3.1) {incoming instr.\ (from uop sequencer):\\compare once vs.\ each resident entry\\$\to$ RW/WAR bits; busy lookup once};
+  \draw[arr] (in.north) -- (3.1,-2.1);
+  \draw[arr] (in.east) -- node[lbl, above] {payload} (pay.west |- in.east);
+  \node[draw, align=center, font=\scriptsize, fill=white] (ns) at (3.1,-4.35) {next state for \emph{hold} and for \emph{fire $\mathit{sel}$}, both\\precomputed; grant drives a 2:1 mux $\to$ flops};
+  \node[font=\scriptsize, align=left, anchor=west] at (6.25,-4.35) {busy bits: set by this warp's\\issue, cleared by its writeback};
+\end{tikzpicture}}
+\caption{One warp's issue window (area-reduced design, Sec.~\ref{sec:area}). Orange parts are
+the changes of Sec.~\ref{sec:area}: per-entry operand busy bits, and payload kept
+in fixed slots so that only a slot index $s_j$ shifts with the queue.}
+\label{fig:window}
+\end{figure}
+
+The window replaces each warp's staging slot with \W{} entries kept in age order
+(Fig.~\ref{fig:window}). Any entry whose hazards are clear may issue; each cycle
+the window offers its oldest ready entry to the unchanged warp arbiter.
+Scheduler, ibuffer, uop sequencer, operand collectors, dispatch and commit are
+untouched. In the example above, the \code{mul} now issues while the \code{add}
+waits for the load.
+
+\textbf{Collapsing queue.} When entry $k$ issues, younger entries shift down and
+the newcomer enters at the tail, so a lower index always means older, and
+``oldest ready'' is a priority encoder over the per-entry ready flops.
+
+\textbf{Dependencies recorded on entry.} An entering instruction is compared
+once against each older resident entry, and the result is stored as two
+dependency bit-vectors: RAW/WAW (\emph{RW}) and WAR. At most one instruction
+enters per cycle, so this costs \W{} comparisons per cycle, not $W^2$. When an
+older entry $i$ issues, an RW dependency on it is \emph{handed over to the
+scoreboard} ($i$ has now marked its destination busy, so the younger entry waits
+for $i$'s writeback through its busy bits), while a WAR dependency simply
+\emph{clears}: operands are read in issue order, so $i$ reads the old value
+before any younger writer executes.
+
+\textbf{Issue rules} are listed in Table~\ref{tab:rules}. WAR is the only hazard
+the window introduces; RAW and WAW against \emph{waiting} older entries must be
+checked because those have not yet reserved their destinations. Loads and stores
+stay in order among themselves, preserving v3.0's memory-ordering behavior while
+still letting ALU/FPU work slip past a waiting load, the main source of benefit.
+Serializing instructions (all SFU ops, i.e.\ CSR access, warp control and
+barriers; fences; micro-op sequences) issue only from slot~0 and block everything
+younger, since they have side effects or ordering requirements (e.g.\ a read of
+\code{minstret} must observe program order).
+
+\begin{table}[t]
+\centering
+\caption{Entry $j$ of a warp's window may issue only if all hold}
+\label{tab:rules}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{0.47\columnwidth}p{0.49\columnwidth}@{}}
+\toprule
+Rule & Reason \\
+\midrule
+Scoreboard clear (RAW/WAW vs.\ issued) & unchanged from v3.0 \\
+No RAW/WAW vs.\ older \emph{waiting} entry & its \code{rd} is not reserved yet \\
+No WAR vs.\ older waiting entry & younger write could land before the older read \\
+No FCSR (\code{frm}, \code{fflags}) overlap & FP ops read/write these implicitly \\
+LSU op: no older waiting LSU op & memory order, fences unchanged \\
+Serializing: slot 0 only; blocks younger & CSR, warp ctl., barrier, fence, uops \\
+FU credit and FU lock allow it & unchanged from v3.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{What does not change.} Nothing is speculative, so there is no reorder
+buffer or rollback; WAR/WAW are resolved by waiting, so no renaming; writeback
+was already out of order, so commit is unchanged.
+
+\textbf{Timing.} Ready bits stay flops computed a cycle ahead. The entry
+that would fire ($\mathit{sel}$) is chosen from stored ready bits, so a warp has
+two futures (hold, or fire $\mathit{sel}$ and shift); both next states are
+computed in parallel and the grant drives a 2:1 mux, as in v3.0.
+
+\textbf{W=1 and buffering.} For \W{}=1 the scoreboard instantiates the original
+staging slot, so the default build, its performance and its synthesis baselines
+do not move. Each window slot also holds one more decoded instruction, so
+per-warp buffering is \code{IBUF\_SIZE}$+$\W{} and the fetch credit grows to
+match. The fair in-order control for a window of size \W{} is therefore \W{}=1
+with a larger \code{IBUF\_SIZE} (Sec.~\ref{sec:eval}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/speedup_vs_w.pdf}
+\vspace{-14pt}
+\caption{Full sweep (rtlsim, window only, \code{IBUF\_SIZE}=4): speedup over
+\W{}=1 at the same warp count, 1--32 warps. Hollow markers: equal-buffering
+in-order control (\W{}=1, \code{IBUF\_SIZE} 8/16).}
+\label{fig:results}
+\vspace{-10pt}
+\end{figure*}
+\begin{table*}[t]
+\centering
+\caption{Q2 sweep (RTL, window only, \code{IBUF\_SIZE}=4). Area of the
+ibuffer+scoreboard block in \textmu m$^2$, original window / area-reduced
+window (identical cycles); stream throughput relative to 1 warp, \W{}=1.}
+\label{tab:q2}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}r|rrrrr|rrrrr@{}}
+\toprule
+ & \multicolumn{5}{c|}{area (\textmu m$^2$): original / area-reduced} & \multicolumn{5}{c}{stream throughput} \\
+warps & \W{}=1 & \W{}=2 & \W{}=4 & \W{}=8 & \W{}=12 & \W{}=1 & \W{}=2 & \W{}=4 & \W{}=8 & \W{}=12 \\
+\midrule
+1  & 688   & 928 / 795      & 1252 / 1012   & 1959 / 1496   & 2735 / 2086   & 1.00 & 1.16 & 1.16 & 1.16 & 1.16 \\
+2  & 1286  & 1771 / 1504    & 2434 / 1950   & 3832 / 2929   & 5405 / 4121   & 1.69 & 2.31 & 2.31 & 2.31 & 2.31 \\
+4  & 2634  & 3574 / 3054    & 4895 / 3942   & 7721 / 5867   & 10881 / 8324  & 3.47 & 4.49 & 4.50 & 4.51 & 4.51 \\
+8  & 5555  & 7555 / 6518    & 10263 / 8413  & 15825 / 12183 & 21980 / 17094 & 4.72 & 5.10 & 5.21 & 5.21 & 5.11 \\
+16 & 11179 & -- / 12770     & -- / 16846    & -- / 24280    & -- / 34067    & 4.67 & 5.20 & 5.29 & 5.29 & 5.24 \\
+32 & --    & --             & --            & --            & --            & 7.75 & 7.50 & 7.10 & 6.39 & 6.14 \\
+\bottomrule
+\end{tabular}
+\vspace{-8pt}
+\end{table*}
+
+\subsection{Optimization 1: early fetch unlock}
+\label{sec:frontend}
+
+With 1--2 warps a warp is fetch-bound: after each
+fetch it waits for decode's unlock, a 9-cycle loop, so its window fills slowly.
+With \code{VX\_CFG\_FETCH\_EARLY\_UNLOCK} (orange in Fig.~\ref{fig:pipeline}),
+fetch predecodes the opcode of the returned instruction word and unlocks the warp
+itself if the opcode is on a whitelist of never-control opcodes (loads/stores,
+integer/FP compute, CSR ops, fences, atomics). All else, including every custom
+Vortex opcode, keeps the original path, and decode suppresses its unlock for
+whitelisted opcodes so each instruction is unlocked exactly once. Level~1
+unlocks through the \code{stalled\_warps} register (8-cycle loop); level~2 also
+bypasses into the same-cycle warp select (7 cycles, the floor without
+speculation). A simulation checker asserts no warp ever has two fetches
+outstanding. This knob is RTL-only.
+
+\subsection{Optimization 2: smaller ibuffer + window}
+Window slots are per-warp buffer too, and OoO drains instructions faster, so
+the ibuffer can shrink: \code{IBUF\_SIZE}=2 with \W{}=2 (v3.0: 4 and 1) holds 4
+instructions per warp, one fewer than v3.0's 5. A window slot costs
+1.4--2.4$\times$ an ibuffer entry, so this is the cheapest way to add a window.
+
+\subsection{Optimization 3: area-reduced window}
+\label{sec:area}
+
+Synthesizing the original window alone (ASAP7) and ablating one part at a time
+showed two dominant costs: every entry, plus the incoming instruction, ANDed its
+four register specifiers against the full register-busy bitmap every cycle
+(37--43\% of window area), and the queue shifted payload the window never reads
+(17--20\%). Two changes remove both without changing a single cycle.
+\emph{Per-entry busy bits:} each entry stores 4 busy bits (\code{rd},
+\code{rs1}--\code{rs3}), looked up once on entry; a warp's busy set changes only
+when it issues a writer or a writeback releases a register, so tracking those
+two events keeps the bits exact (a simulation assertion compares them with the
+full lookup every cycle). \emph{Fixed payload slots:} PC, thread mask, operand
+arguments and uuid are written once into \code{pay[W]}; only a $\log_2 W$-bit
+slot index moves with the queue. Selection and hazard logic are unchanged, and
+equivalence runs give identical cycles and OoO-issue counts. The cost is a new
+path from writeback \code{rd} to the ready flops, which matters at \W{}=4 but
+not at \W{}=2.
+
+The \emph{optimized} design combines all three: \code{IBUF\_SIZE}=2,
+\W{}=2, area-reduced window, early unlock level~2. All are build options;
+defaults reproduce v3.0.
+
+\subsection{SimX model and verification}
+\label{sec:simx}
+
+SimX moves arriving instructions into a per-warp age-ordered queue whose first
+\W{} entries form the window. The oldest entry takes the original checks; only
+if it cannot issue does \code{window\_pick()} look for the oldest ready younger
+entry, using \code{Scoreboard::window\_hazard()} (RAW/WAW/WAR/FCSR) and
+\code{is\_serializing()}. Retired instructions always match the RTL. Cycles
+agree within 1--4\% up to 4 warps but drift apart at 8--32 warps (8--15\%
+average on the benchmarks), in part because above 8 warps per issue slice the
+RTL warp arbiter becomes a sticky matrix arbiter while SimX keeps GTO. We
+therefore report rtlsim numbers.
+
+A directed test, \code{ooo\_hazard}, covers WAR, WAW, RAW chains,
+store$\to$load order, fences, \code{minstret} and \code{frm}/\code{fflags};
+disabling any one issue rule makes it fail.
+
+%=====================================================================
+\section{Evaluation and Results}
+\label{sec:eval}
+%=====================================================================
+
+\textbf{Methodology.} Performance is from RTL simulation (Verilator,
+1 core, 4 threads/warp) unless noted. Workloads: 8 regression apps
+and \code{ooo\_bench}, whose steps issue 4 cache-missing loads, each followed by
+its consumer and 8 independent adds. Its modes are \emph{stream} (all warps
+alike), \emph{sync} (stream with a barrier each step: warps stall together),
+\emph{chase} (dependent loads, no ILP) and \emph{hetero} (odd warps run only
+ALU work, so other warps are busy). \emph{OoO-only} speedup compares against the
+in-order control with equal buffering (\W{}=1, larger \code{IBUF\_SIZE}). Area
+and Fmax: ASAP7, Yosys/ABC + OpenSTA at 800\,MHz, TT/SS/FF, of the ibuffer +
+scoreboard/window block (register file excluded; 32 warps needs two issue
+slices and is not synthesized). The full sweep (warps 1--32 $\times$ \W{}
+1--12, 928 runs + 25 designs) uses the window alone (\code{IBUF\_SIZE}=4, no
+early unlock); only the known \code{stencil3d} 1-warp launch limit fails.
+
+\textbf{Initial results.} \W{}=1 matches unmodified Vortex in instructions,
+cycles and all perf counters. Every regression app and \code{ooo\_hazard}
+passes at \W{}=2--12. The apps gain 0.5--2.5\% (geomean; sgemv up to
+1.13$\times$ at 4 warps), and most of any gain is already there at \W{}=2.
+
+\textbf{Q1: few warps, warps stalling together} (Fig.~\ref{fig:results},
+Table~\ref{tab:q1}, left). Yes when warps stall together; at first not with
+few warps. In SimX at \W{}=4 the OoO-only gain is 1.05$\times$ at 1 warp,
+1.29$\times$ at 4 warps (stream), 1.01$\times$ at 4 warps when other warps are
+busy (hetero), 1.15$\times$ at 8 warps stalling together (sync), and
+0.91$\times$ at 8 warps with staggered stalls (stream). In RTL, 1 warp gains
+1.16$\times$, but \emph{all} of it is extra buffering (OoO-only 1.00): a lone
+warp fetches one instruction per 9 cycles, so there is little to reorder.
+Sync gains 1.13--1.37$\times$ at every count from 1 to 16 warps. At 32 warps
+(two issue slices) the window \emph{slows} stream and sync (down to
+0.79$\times$/0.72$\times$ at \W{}=12); we observed but did not root-cause this.
+
+\begin{table}[t]
+\centering
+\caption{Speedup over in-order at the same warp count (RTL). Left: window only,
+\W{}=2, full sweep. Right: optimized design (Sec.~\ref{sec:frontend}--\ref{sec:area}).}
+\label{tab:q1}
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}r|ccc|ccc@{}}
+\toprule
+ & \multicolumn{3}{c|}{window \W{}=2} & \multicolumn{3}{c}{optimized} \\
+warps & stream & sync & apps & stream & sync & apps \\
+\midrule
+1 & 1.16 & 1.16 & 1.02 & \textbf{1.47} & \textbf{1.45} & \textbf{1.15} \\
+2 & 1.37 & 1.37 & 1.02 & \textbf{1.72} & \textbf{1.67} & \textbf{1.16} \\
+4 & 1.29 & 1.14 & 1.02 & \textbf{1.42} & 1.15 & \textbf{1.11} \\
+8 & 1.08 & 1.15 & 1.01 & -- & -- & -- \\
+16 & 1.11 & 1.15 & 1.01 & -- & -- & -- \\
+32 & 0.97 & 0.82 & 1.00 & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\vspace{-6pt}
+\end{table}
+
+
+\textbf{Q2: area and speedup by warps and \W{}} (Table~\ref{tab:q2}). Area grows
+linearly with \W{} but the speedup stops growing at \W{}=2 (only chase, whose
+independent work sits further back, keeps gaining to \W{}=4--12). The original
+window adds 35--38\% at \W{}=2 ($\approx$240\,\textmu m$^2$ per warp). \W{}=2
+meets 800\,MHz at the SS corner at every warp count; \W{}$\ge$4 misses it at 8
+and 16 warps (down to 700\,MHz).
+
+\textbf{Area after the optimizations.} The area-reduced window cuts the block
+by 14--15\% at \W{}=2 and 22--24\% at \W{}$\ge$8 with identical cycles in all
+598 runs shared with the original sweep. Adding the 2-entry ibuffer turns
++35--38\% into $-$15\%: 589 / 1086 / 2225\,\textmu m$^2$ at 1 / 2 / 4 warps,
+14.5--15.5\% \emph{smaller} than in-order, still meeting 800\,MHz (SS
+Fmax 1067--1235\,MHz). Early unlock adds only 2--4\,\textmu m$^2$ per core.
+
+\textbf{Q1 revisited} (Table~\ref{tab:q1}, right). With faster fetch the window
+reorders instead of only buffering, so few warps now benefit too: 1.42--1.72$\times$
+on stream and 1.11--1.16$\times$ on the apps at 1--4 warps. Much of the app
+gain comes from the faster fetch itself.
+
+\textbf{Q2 revisited: window vs.\ more warps.} Relative to 1 in-order warp,
+the best OoO design vs.\ doubling the warps is 1.47 vs.\ 1.69 (1 warp),
+2.91 vs.\ 3.47 (2), 4.95 vs.\ 4.72 (4) on stream; with the window alone, 5.21 vs.\
+4.67 (8) and 5.29 vs.\ 7.75 (16). So no window size matches doubling the warps,
+except where 8$\to$16 warps saturate the single issue slice and memory. On the
+apps, doubling warps gives 1.1--1.9$\times$ (e.g.\ 4.90$\to$5.50 at 8$\to$16)
+while the window gives at most 1.16$\times$.
+
+\textbf{Comparison to sCROOGe~\cite{scrooge}} (ISCA 2026).
+\label{sec:scrooge}
+Same idea, different regime. sCROOGe adds OoO to 4--64-warp Vortex cores (full
+core, 22\,nm): a frontend issue buffer shared by all warps replacing the
+scoreboard (up to 6.7\% speedup, 7.5\% core area) and LOOG-style renaming at
+operand collect (up to 27.3\%, 28.6\% area); 32 OoO warps beat iso-area 64
+in-order warps by 14.4\%. Ours is a per-warp window ahead of the scoreboard,
+evaluated at 1--32 warps on the issue block only: cheaper (here $-$15\%), and
+most useful at low warp counts, where we find doubling warps still wins on apps.
+
+\textbf{Conclusion.} A small window is worth adding as a complement to warps.
+Q1: yes; with faster fetch, \W{}=2 gives 1.4--1.7$\times$ on stream and
+1.11--1.16$\times$ on apps at 1--4 warps. Q2: no window size matches adding
+warps; the gain stops at \W{}=2. The optimized design is 15\% smaller than
+in-order; the bottlenecks were around the window (fetch rate, buffer size).
+
+%=====================================================================
+\section{Artifact Evaluation}
+\label{sec:artifact}
+%=====================================================================
+
+\textbf{Source.} Public repository \url{https://github.com/jc65536/vortex},
+branch \code{ooo-issue-window} (Vortex v3.0 + this work). Implementation:
+\code{hw/rtl/core/VX\_issue\_window.sv}, \code{VX\_scoreboard.sv},
+\code{sim/simx/\{core,scoreboard\}.cpp}; tests \code{tests/regression/ooo\_\{hazard,bench\}};
+sweep scripts, parsers, tables and figures in \code{docs/ooo\_sweep32/}
+(sweep data committed at \code{d5da19094}); optimized-design results in
+\code{docs/ooo\_merged/}; this report in \code{docs/ooo\_report/}.
+
+\textbf{Setup} (Ubuntu 22.04 with the packages of
+\code{docs/install\_vortex.md}; the toolchain script installs prebuilt
+LLVM/GCC, Verilator, Yosys, sv2v and OpenSTA; build $\approx$9\,min):
+\begin{footnotesize}
+\begin{verbatim}
+git clone --recursive --branch ooo-issue-window \
+  https://github.com/jc65536/vortex.git && cd vortex
+mkdir build && cd build
+../configure --xlen=32 --tooldir=$HOME/tools
+./ci/toolchain_install.sh      # first time only
+make -s
+\end{verbatim}
+\end{footnotesize}
+
+\textbf{Spot checks} (from \code{build/}; $\approx$1\,min each).
+\W{} and the ibuffer are set with \code{CONFIGS}:
+\begin{footnotesize}
+\begin{verbatim}
+C="-DVX_CFG_ISSUE_WINDOW_SIZE=4"   # W=4
+CONFIGS="$C" ./ci/blackbox.sh --driver=rtlsim \
+  --app=ooo_hazard --warps=4   # PASSED
+CONFIGS="$C" ./ci/blackbox.sh --driver=rtlsim \
+  --app=ooo_bench "--args=-m0 -s32" \
+  --warps=4 --perf=1
+# control: C="-DVX_CFG_ISSUE_WINDOW_SIZE=1 \
+#             -DVX_CFG_IBUF_SIZE=8"
+cd ../docs/ooo_sweep32/cost && python3 cost_flow.py \
+  design --warps 1 --ibuf 4 --window 2
+\end{verbatim}
+\end{footnotesize}
+\noindent Expected rtlsim cycles (\code{PERF:} line), verified from a fresh
+clone: \code{ooo\_bench -m0}, 4 warps: 19158 (\W{}=1), 14821 (\W{}=2),
+14775 (\W{}=4); \code{-m2}: 22446 / 19767 (\W{}=1/4); \code{-m0}, 1 warp,
+control IBUF 8: 14305; \code{sgemm -n32}, 4 warps: 115224 / 115404 (\W{}=1/4).
+Cost (1 warp, \W{}=2): 795.004\,\textmu m$^2$, TT Fmax 1881\,MHz, netlist
+SHA-256 \code{23fc4bd0\ldots}; results land in \code{cost/results/}.
+
+\textbf{Full results.} From the repo root with \code{TOOLDIR} set,
+\code{docs/ooo\_sweep32/scripts/master.sh} reruns the whole matrix (SimX,
+then rtlsim, then 25 cost designs; $\approx$3\,h on 16 cores, peak
+$\approx$27\,GB for the 16-warp \W{}=12 synthesis). Then
+\code{python3 docs/ooo\_sweep32/tabulate.py} rebuilds the CSVs and
+\code{tables.md}, and \code{figures.py} (needs matplotlib) redraws
+Fig.~\ref{fig:results}.
+
+\begin{thebibliography}{1}
+\bibitem{scrooge} M.~Zerva, P.-E.~Eleftherakis, A.~Maras, K.~Iliakis,
+A.~Moiras, and S.~Xydis, ``sCROOGe: Circuit-level design and optimization
+framework for RISC-V out-of-order GPUs,'' in \emph{Proc.\ ISCA}, 2026.
+\end{thebibliography}
+
+\end{document}

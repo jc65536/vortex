@@ -1,0 +1,2 @@
+top,clock_mhz,fmax_mhz,wns_ns,tns_ns,cell_area_um2,seq_area_um2,sram_area_um2,cell_count,power_mw
+VX_fifo_scoreboard_cost_top,800.0,1138.693,0.3718,0.0,34066.768,11053.39,0.0,335556,71.2

@@ -1,0 +1,2 @@
+profile,highest_passing_mhz,next_failing_mhz,pass_setup_slack_ns,fail_setup_slack_ns,pass_hold_slack_ns,pass_electrical_violations
+nominal,1881,1882,0.000106304,-0.000170475,0.021848466,0

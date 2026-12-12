@@ -1,0 +1,86 @@
+
+27. Printing statistics.
+
+=== VX_fifo_scoreboard_cost_top ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+    28033        - wires
+    28441        - wire bits
+       16        - public wires
+      424        - public wire bits
+       12        - ports
+      418        - port bits
+    28129 2.93E+03 cells
+     1648  144.167   A2O1A1Ixp33_ASAP7_75t_R
+      367   48.158   A2O1A1O1Ixp25_ASAP7_75t_R
+       50    4.374   AND2x2_ASAP7_75t_R
+        2    0.292   AND2x4_ASAP7_75t_R
+       19    1.662   AND3x1_ASAP7_75t_R
+        3    0.612   AND3x4_ASAP7_75t_R
+       30    3.062   AND4x1_ASAP7_75t_R
+        4    0.467   AND5x1_ASAP7_75t_R
+      268   23.445   AO21x1_ASAP7_75t_R
+        2    0.292   AO221x1_ASAP7_75t_R
+       46    4.024   AOI211xp5_ASAP7_75t_R
+        6      0.7   AOI21x1_ASAP7_75t_R
+     1283   93.531   AOI21xp33_ASAP7_75t_R
+       47    3.426   AOI21xp5_ASAP7_75t_R
+        2    0.204   AOI221xp5_ASAP7_75t_R
+        2    0.175   AOI22xp33_ASAP7_75t_R
+       98   10.002   AOI311xp33_ASAP7_75t_R
+      225   19.683   AOI31xp33_ASAP7_75t_R
+       20    3.791   AOI31xp67_ASAP7_75t_R
+        2    0.204   AOI32xp33_ASAP7_75t_R
+      141   10.279   BUFx2_ASAP7_75t_R
+        2    0.175   BUFx3_ASAP7_75t_R
+        1    0.117   BUFx4f_ASAP7_75t_R
+        5    0.729   BUFx6f_ASAP7_75t_R
+     3650  1064.34   DFFHQNx1_ASAP7_75t_R
+     2958  172.511   HB1xp67_ASAP7_75t_R
+      150    6.561   INVx1_ASAP7_75t_R
+      790   34.555   INVxp33_ASAP7_75t_R
+       12    0.525   INVxp67_ASAP7_75t_R
+     2672  155.831   NAND2xp33_ASAP7_75t_R
+       91    5.307   NAND2xp5_ASAP7_75t_R
+     1012   73.775   NAND3xp33_ASAP7_75t_R
+      251   21.957   NAND4xp25_ASAP7_75t_R
+       81    8.267   NAND5xp2_ASAP7_75t_R
+       29    2.537   NOR2x1_ASAP7_75t_R
+     2216  129.237   NOR2xp33_ASAP7_75t_R
+       48    4.199   NOR2xp67_ASAP7_75t_R
+        6    0.962   NOR3x1_ASAP7_75t_R
+      418   30.472   NOR3xp33_ASAP7_75t_R
+      236   20.645   NOR4xp25_ASAP7_75t_R
+        1    0.204   NOR4xp75_ASAP7_75t_R
+       81    8.267   NOR5xp2_ASAP7_75t_R
+     1650  144.342   O2A1O1Ixp33_ASAP7_75t_R
+       14    1.633   O2A1O1Ixp5_ASAP7_75t_R
+        8    0.933   OA211x2_ASAP7_75t_R
+       88    8.981   OA21x2_ASAP7_75t_R
+        4      0.7   OA222x2_ASAP7_75t_R
+        1    0.146   OA22x2_ASAP7_75t_R
+      250    21.87   OAI211xp5_ASAP7_75t_R
+      701   51.103   OAI21xp33_ASAP7_75t_R
+     3336  243.194   OAI21xp5_ASAP7_75t_R
+       18    1.837   OAI221xp5_ASAP7_75t_R
+        4    0.583   OAI222xp33_ASAP7_75t_R
+      320   27.994   OAI22xp33_ASAP7_75t_R
+        4    0.408   OAI311xp33_ASAP7_75t_R
+       70    6.124   OAI31xp33_ASAP7_75t_R
+        2    0.233   OAI321xp33_ASAP7_75t_R
+      883   77.245   OR2x2_ASAP7_75t_R
+      151   13.209   OR3x1_ASAP7_75t_R
+       63     6.43   OR4x1_ASAP7_75t_R
+       15     1.75   OR5x1_ASAP7_75t_R
+        1     0.16   XNOR2x2_ASAP7_75t_R
+      996  130.695   XNOR2xp5_ASAP7_75t_R
+        1     0.16   XOR2x2_ASAP7_75t_R
+      574    75.32   XOR2xp5_ASAP7_75t_R
+
+   Chip area for module '\VX_fifo_scoreboard_cost_top': 2928.772080
+     of which used for sequential elements: 1064.340000 (36.34%)
+
+   Estimated number of transistors:          0+
+
